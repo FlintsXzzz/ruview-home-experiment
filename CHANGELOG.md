@@ -10,7 +10,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 First public release: the complete host-side experiment system, ready for
 the first physical node.
 
-### Added
+### Added (hour-loop passes, same day)
+- G1 yield scorer (`scripts/evaluate_g1.py`): min-fps gate over receiver
+  stats logs — the previously unscored `g1_min_hz` threshold now has a tool.
+- G2 comparison verdict: both-axes / split-decision summary for the
+  RuView-vs-ESPectre head-to-head.
+- Receiver `--replay` mode: recorded amplitudes JSONL through the
+  heuristic without UDP (learning-path Stage 2 tie-in).
+- Architecture doc with mermaid system diagram; SVG banner; repo topics;
+  MIT LICENSE; Makefile (`make check`); issue/PR templates; dependabot;
+  SECURITY/CONTRIBUTING. ESPHome templates verified against live
+  ESPHome docs (Context7).
+
+### Added (initial system)
 - DIY build guide (docs/diy-build.md): ESP32-S3 node + home 2.4 GHz router,
   ADR-018 CSI receiver (`scripts/csi_receiver.py`) with per-node adaptive
   presence heuristic and Tier-2 vitals-packet stream (`--vitals-out`).

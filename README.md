@@ -102,8 +102,8 @@ verdict in one real room.
   (RuView + ESPectre control), G3 paced-breathing evaluator.
 - `config/gates.json` — gate thresholds (PLAN.md criteria, machine-readable).
 - `tests/` — stdlib unittest suite over synthetic fixtures.
-- `docs/` — DIY build guide; landscape matrix; privacy; learning path;
-  ESPectre control-arm checklist; alternatives pivot runbook; budget.
+- `docs/` — DIY build guide; architecture; landscape matrix; privacy;
+  learning path; ESPectre control-arm checklist; pivot runbook; budget.
 - `config/esphome-*.example.yaml` — Bermuda BLE-proxy and LD2410 mmWave
   ESPHome templates (pivot paths; verify against ESPHome docs).
 
