@@ -17,7 +17,10 @@ Update 2026-12-14 — Step 0 partially run:
 - verify.py deterministic replay: PASS (bit-exact, evidence/host/step0-results-2026-12-14.md)
 - Wheel synthetic breathing smoke (planted 12 BPM -> 12.00 Valid): PASS, synthetic only
 - Docker dashboard: BLOCKED — no container runtime on this host
-Next action: user installs Docker (Docker Desktop on Windows host or
-local dockerd), then re-run the docker part of Step 0 and record the
-image digest. Only then order boards (PLAN Step 1).
+Next action: DIY path supersedes Docker for the first node (user
+direction 2026-12-14): obtain 1× ESP32-S3-DevKitC-1 8MB, flash RuView
+release bundle, provision with password-file, run scripts/csi_receiver.py
++ csi_poke.py against the home 2.4 GHz router (docs/diy-build.md).
+Physical gate: node-1 CSI fps sustained ~20 Hz for 60 s (receiver stats).
+Docker dashboard check remains optional/blocked.
 Status: blocked (docker absent)

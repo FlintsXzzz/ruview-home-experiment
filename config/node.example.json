@@ -1,0 +1,13 @@
+{
+  "notes": "Example DIY node config. NO password field by design: provisioning uses a local password-file (gitignored), never commit real values.",
+  "ssid_2_4ghz": "YOUR_2.4GHZ_SSID",
+  "target_ip": "192.168.1.20",
+  "target_port": 5005,
+  "node_id": 1,
+  "receiver": {
+    "bind": "0.0.0.0",
+    "port": 5005,
+    "calibration_secs": 60,
+    "out": "events.jsonl"
+  }
+}

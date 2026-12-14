@@ -32,6 +32,14 @@ host-only Docker demo (Step 0 in [PLAN.md](PLAN.md)).
   counting, Matter — the upstream repo's own docs label these experimental,
   first-cut, or stubbed (live pose model: 3.0% PCK@20, `confidence=0` runtime).
 
+## DIY ESP32 build (start here)
+
+[`docs/diy-build.md`](docs/diy-build.md) is the end-to-end home build:
+one ESP32-S3 node + your existing 2.4 GHz router → ADR-018 CSI over UDP →
+`scripts/csi_receiver.py` presence events → `scripts/evaluate_g2.py` gate
+scoring. Router prep (separate 2.4 GHz SSID, fixed channel 1/6/11, g/n
+mode), flashing, poke/calibrate/walk-test steps, and troubleshooting.
+
 ## Experiment harness (host-side, no hardware)
 
 Stdlib-only Python in `scripts/` scores the gates objectively once logs
@@ -76,7 +84,7 @@ verdict in one real room.
   (RuView + ESPectre control), G3 paced-breathing evaluator.
 - `config/gates.json` — gate thresholds (PLAN.md criteria, machine-readable).
 - `tests/` — stdlib unittest suite over synthetic fixtures.
-- `docs/` — ESPectre control-arm checklist; alternatives pivot runbook.
+- `docs/` — DIY build guide; ESPectre control-arm checklist; alternatives pivot runbook.
 
 ## Safety & privacy notes
 

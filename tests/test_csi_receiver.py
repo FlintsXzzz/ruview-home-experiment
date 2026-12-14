@@ -1,0 +1,90 @@
+"""Tests for scripts/csi_receiver.py — synthetic ADR-018 frames only.
+
+Frame layout per upstream firmware README (ADR-018):
+  0: magic 0xC5110001 | 4: node_id u8 | 5: n_antennas u8
+  6: n_subcarriers u16 LE | 8: freq_mhz u32 LE | 12: seq u32 LE
+  16: rssi i8 | 17: noise i8 | 18: ppdu u8 | 19: flags u8
+  20: I/Q signed-byte pairs (n_ant * n_sub * 2 bytes)
+"""
+
+import struct
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+
+import csi_receiver as rx
+
+
+def make_frame(node_id=1, n_ant=1, iq=None, seq=7, freq=2412, rssi=-42):
+    """iq: list of (i, q) int8 tuples, length n_ant*n_sub."""
+    n_sub = len(iq) // n_ant
+    header = struct.pack(
+        "<I BB H I I b b B B",
+        0xC5110001,
+        node_id,
+        n_ant,
+        n_sub,
+        freq,
+        seq,
+        rssi,
+        -90,
+        0,
+        0,
+    )
+    assert len(header) == 20
+    payload = bytes((v & 0xFF) for pair in iq for v in pair)
+    return header + payload
+
+
+class TestParseFrame(unittest.TestCase):
+    def test_roundtrip_header_and_iq(self):
+        f = rx.parse_frame(make_frame(iq=[(3, 4), (-5, 12)]))
+        self.assertIsNotNone(f)
+        self.assertEqual(f["node_id"], 1)
+        self.assertEqual(f["n_subcarriers"], 2)
+        self.assertEqual(f["freq_mhz"], 2412)
+        self.assertEqual(f["seq"], 7)
+        self.assertEqual(f["rssi"], -42)
+        # amplitudes: |(3,4)|=5, |(-5,12)|=13
+        self.assertEqual(f["amplitudes"], [5.0, 13.0])
+
+    def test_bad_magic_rejected(self):
+        bad = bytearray(make_frame(iq=[(1, 1)]))
+        bad[0] ^= 0xFF
+        self.assertIsNone(rx.parse_frame(bytes(bad)))
+
+    def test_truncated_rejected(self):
+        frame = make_frame(iq=[(1, 2), (3, 4), (5, 6)])
+        self.assertIsNone(rx.parse_frame(frame[:22]))
+
+    def test_short_header_rejected(self):
+        self.assertIsNone(rx.parse_frame(b"\x01\x00\x11\xc5\x01"))
+
+
+class TestPresenceHeuristic(unittest.TestCase):
+    def test_constant_then_moving(self):
+        h = rx.PresenceHeuristic(calibration_secs=10.0)
+        # calibration: constant amplitude frames for 10 s -> no event
+        for t in range(0, 10):
+            self.assertIsNone(h.feed([10.0, 10.0], float(t)))
+        # after calibration, big amplitude swing -> present event
+        ev = h.feed([30.0, 0.0], 11.0)
+        self.assertIsNotNone(ev)
+        self.assertEqual(ev["state"], "present")
+        # steady again -> absent event once metric drops
+        ev2 = None
+        for t in range(12, 20):
+            ev2 = h.feed([30.0, 0.0], float(t)) or ev2
+        # second frame at new constant level: metric 0 -> absent
+        self.assertEqual(ev2["state"], "absent")
+
+    def test_no_event_during_calibration(self):
+        h = rx.PresenceHeuristic(calibration_secs=60.0)
+        for t in range(0, 30):
+            self.assertIsNone(h.feed([float(t), 1.0], float(t)))
+
+
+if __name__ == "__main__":
+    unittest.main()
