@@ -191,7 +191,9 @@ def replay_events(rows, calibration_secs=60.0):
     return events
 
 
-def serve(bind, port, calibration_secs, out, duration=0.0, vitals_out=None):
+def serve(
+    bind, port, calibration_secs, out, duration=0.0, vitals_out=None, stats_out=None
+):
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.bind((bind, port))
     sock.settimeout(1.0)
@@ -260,6 +262,20 @@ def serve(bind, port, calibration_secs, out, duration=0.0, vitals_out=None):
                     file=sys.stderr,
                     flush=True,
                 )
+                if stats_out is not None:
+                    stats_out.write(
+                        json.dumps(
+                            {
+                                "ts": round(now, 3),
+                                "fps": round(pps, 2),
+                                "frames": frames,
+                                "bad": bad,
+                                "other": other,
+                            }
+                        )
+                        + "\n"
+                    )
+                    stats_out.flush()
                 window_start = now
                 window_frames = 0
     except KeyboardInterrupt:
@@ -293,6 +309,12 @@ def main(argv=None):
         default=None,
         help="Tier-2 vitals packets JSONL path (default: count only)",
     )
+    ap.add_argument(
+        "--stats-out",
+        default=None,
+        help="machine-readable stats JSONL ({ts,fps,frames,bad,other}) "
+        "for evaluate_g1.py (default: stderr text only)",
+    )
     args = ap.parse_args(argv)
     if args.replay:
         rows = [
@@ -312,6 +334,7 @@ def main(argv=None):
     vitals_out = (
         open(args.vitals_out, "a", encoding="utf-8") if args.vitals_out else None
     )
+    stats_out = open(args.stats_out, "a", encoding="utf-8") if args.stats_out else None
     try:
         return serve(
             args.bind,
@@ -320,12 +343,15 @@ def main(argv=None):
             out,
             args.duration,
             vitals_out=vitals_out,
+            stats_out=stats_out,
         )
     finally:
         if args.out:
             out.close()
         if vitals_out:
             vitals_out.close()
+        if stats_out:
+            stats_out.close()
 
 
 if __name__ == "__main__":

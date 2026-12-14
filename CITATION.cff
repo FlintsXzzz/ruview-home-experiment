@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "RuView Home Experiment"
+abstract: "DIY ESP32 WiFi-CSI spatial sensing on a home router: ADR-018 receiver, G1/G2/G3 gate evaluators, and a proof-staged evidence loop for testing RuView claims in a real room."
+authors:
+  - family-names: "Satya"
+    given-names: "Faiz"
+    alias: "FlintsXzzz"
+repository-code: "https://github.com/FlintsXzzz/ruview-home-experiment"
+license: MIT
+version: 0.1.0
+date-released: 2026-12-14

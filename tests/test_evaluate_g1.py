@@ -42,5 +42,21 @@ class TestEvaluateG1(unittest.TestCase):
         self.assertFalse(res["pass"])
 
 
+class TestParseStatsJsonl(unittest.TestCase):
+    def test_jsonl_stats_lines(self):
+        text = (
+            '{"ts": 1000.0, "fps": 19.9, "frames": 199}\n'
+            '{"ts": 1010.0, "fps": 20.1, "frames": 400}\n'
+        )
+        self.assertEqual(g1.parse_stats(text), [19.9, 20.1])
+
+    def test_mixed_text_and_jsonl(self):
+        text = (
+            "stats: 18.0 fps, frames=180 bad=0 other=0\n"
+            '{"ts": 1010.0, "fps": 20.1, "frames": 400}\n'
+        )
+        self.assertEqual(g1.parse_stats(text), [18.0, 20.1])
+
+
 if __name__ == "__main__":
     unittest.main()

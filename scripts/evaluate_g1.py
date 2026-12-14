@@ -25,7 +25,20 @@ STATS_RE = re.compile(r"stats:\s*([0-9]+(?:\.[0-9]+)?)\s*fps")
 
 
 def parse_stats(text):
-    return [float(m) for m in STATS_RE.findall(text)]
+    """Extract fps values from receiver text stats and/or JSONL stats."""
+    values = []
+    for line in text.splitlines():
+        s = line.strip()
+        if s.startswith("{"):
+            try:
+                obj = json.loads(s)
+            except ValueError:
+                continue
+            if isinstance(obj, dict) and "fps" in obj:
+                values.append(float(obj["fps"]))
+                continue
+        values.extend(float(m) for m in STATS_RE.findall(line))
+    return values
 
 
 def evaluate(fps_values, thresholds, min_windows=6):

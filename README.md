@@ -104,7 +104,7 @@ verdict in one real room.
 - `config/gates.json` — gate thresholds (PLAN.md criteria, machine-readable).
 - `tests/` — stdlib unittest suite over synthetic fixtures.
 - `docs/` — DIY build guide; architecture; landscape matrix; privacy;
-  learning path; ESPectre control-arm checklist; pivot runbook; budget.
+  learning path; FAQ; ESPectre control-arm checklist; pivot runbook; budget.
 - `config/esphome-*.example.yaml` — Bermuda BLE-proxy and LD2410 mmWave
   ESPHome templates (pivot paths; verify against ESPHome docs).
 

@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: DIY build guide
+    url: https://github.com/FlintsXzzz/ruview-home-experiment/blob/main/docs/diy-build.md
+    about: Start here for flashing, receiver, calibration walk-test
+  - name: Pivot runbook
+    url: https://github.com/FlintsXzzz/ruview-home-experiment/blob/main/docs/alternatives-pivot-runbook.md
+    about: What to do when a gate fails
+  - name: FAQ
+    url: https://github.com/FlintsXzzz/ruview-home-experiment/blob/main/docs/faq.md
+    about: Docker absent, 0 fps, replay-vs-live, privacy questions
