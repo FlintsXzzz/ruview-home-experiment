@@ -106,5 +106,38 @@ class TestPerturbWindow(unittest.TestCase):
         self.assertIsNone(res["perturb_present_pct"])
 
 
+class TestCompareVerdict(unittest.TestCase):
+    def _res(self, empty_pct, hit_rate):
+        return {"empty_present_pct": empty_pct, "hit_rate": hit_rate}
+
+    def test_ruview_dominates(self):
+        s = g2.compare_verdict(self._res(5.0, 1.0), self._res(40.0, 0.8))
+        self.assertIn("RuView", s)
+        self.assertIn("both", s)
+
+    def test_espectre_dominates(self):
+        s = g2.compare_verdict(self._res(60.0, 0.7), self._res(2.0, 1.0))
+        self.assertIn("ESPectre", s)
+        self.assertIn("both", s)
+
+    def test_split_decision_named(self):
+        # RuView safer empty-room, ESPectre better detection
+        s = g2.compare_verdict(self._res(5.0, 0.7), self._res(30.0, 1.0))
+        self.assertIn("split", s)
+
+
+class TestReplayMode(unittest.TestCase):
+    def test_replay_constant_then_motion(self):
+        import csi_receiver as rx
+
+        rows = [
+            {"ts": float(t), "node_id": 1, "amplitudes": [10.0, 10.0]}
+            for t in range(0, 12)
+        ] + [{"ts": 12.0, "node_id": 1, "amplitudes": [40.0, 0.0]}]
+        events = rx.replay_events(rows, calibration_secs=10.0)
+        states = [e["state"] for e in events]
+        self.assertIn("present", states)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,5 +1,12 @@
 # ruview-home-experiment
 
+[![tests](https://github.com/FlintsXzzz/ruview-home-experiment/actions/workflows/tests.yml/badge.svg)](https://github.com/FlintsXzzz/ruview-home-experiment/actions/workflows/tests.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)]()
+[![Status: Step 0 done, hardware pending](https://img.shields.io/badge/status-Step%200%20done%2C%20hardware%20pending-orange.svg)]()
+
+<img src="assets/social-preview.svg" alt="RuView Home Experiment — DIY ESP32 WiFi spatial sensing" width="100%">
+
 Does [RuView](https://github.com/ruvnet/RuView) WiFi-CSI sensing actually work
 in a real home room? This repo is the experiment: BOM, flashing/calibration
 protocol, measurement gates, and an evidence log — measured in one room,

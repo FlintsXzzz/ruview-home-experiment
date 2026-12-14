@@ -27,6 +27,7 @@ import socket
 import struct
 import sys
 import time
+from pathlib import Path
 
 MAGIC_LE = struct.pack("<I", 0xC5110001)
 MAGIC_BE = struct.pack(">I", 0xC5110001)
@@ -160,6 +161,36 @@ class PresenceHeuristic:
         return {"ts": ts, "state": new_state}
 
 
+def _epoch(v):
+    """Epoch float from a number or ISO8601 string (naive = UTC)."""
+    if isinstance(v, (int, float)):
+        return float(v)
+    from datetime import datetime, timezone
+
+    dt = datetime.fromisoformat(str(v).strip().replace("Z", "+00:00"))
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.timestamp()
+
+
+def replay_events(rows, calibration_secs=60.0):
+    """Run recorded amplitudes through the presence heuristic (no UDP).
+
+    Rows: {"ts": epoch|ISO, "node_id": int, "amplitudes": [float, ...]} —
+    e.g. exported from CSIKit captures or a previous receiver run's debug
+    dump. Returns G2-compatible events. Learning-path Stage 2 tie-in.
+    """
+    heuristics = {}
+    events = []
+    for row in rows:
+        nid = row.get("node_id", 0)
+        h = heuristics.setdefault(nid, PresenceHeuristic(calibration_secs))
+        ev = h.feed(row["amplitudes"], _epoch(row["ts"]))
+        if ev is not None:
+            events.append({"ts": ev["ts"], "state": ev["state"], "node_id": nid})
+    return events
+
+
 def serve(bind, port, calibration_secs, out, duration=0.0, vitals_out=None):
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.bind((bind, port))
@@ -245,11 +276,31 @@ def main(argv=None):
     )
     ap.add_argument("--out", default=None, help="events JSONL path (default stdout)")
     ap.add_argument(
+        "--replay",
+        default=None,
+        help="replay amplitudes JSONL ({ts,node_id,amplitudes}) "
+        "through the heuristic instead of listening on UDP",
+    )
+    ap.add_argument(
         "--vitals-out",
         default=None,
         help="Tier-2 vitals packets JSONL path (default: count only)",
     )
     args = ap.parse_args(argv)
+    if args.replay:
+        rows = [
+            json.loads(l)
+            for l in Path(args.replay).read_text(encoding="utf-8").splitlines()
+            if l.strip()
+        ]
+        events = replay_events(rows, args.calibration_secs)
+        dest = open(args.out, "w", encoding="utf-8") if args.out else sys.stdout
+        for e in events:
+            dest.write(json.dumps(e) + "\n")
+        if args.out:
+            dest.close()
+        print(f"replayed {len(rows)} rows -> {len(events)} events", file=sys.stderr)
+        return 0
     out = open(args.out, "a", encoding="utf-8") if args.out else sys.stdout
     vitals_out = (
         open(args.vitals_out, "a", encoding="utf-8") if args.vitals_out else None

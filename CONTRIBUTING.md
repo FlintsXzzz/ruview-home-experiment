@@ -1,0 +1,35 @@
+# Contributing
+
+Small repo, strict evidence culture. The rules that keep it trustworthy:
+
+## Run the checks (must pass before any PR)
+
+```bash
+make test        # stdlib unittest suite (synthetic fixtures only)
+make validate    # evidence-log schema + secret-pattern validation
+```
+
+No third-party dependencies: everything is Python 3.10+ stdlib.
+Tests use synthetic fixtures — they prove evaluator arithmetic, never
+sensor behavior. Never commit synthetic output as evidence.
+
+## Evidence rules
+
+- Every physical claim needs an artifact in `.arduino/evidence/` with a
+  proof stage (`host` < `target` < `system`) — see PLAN.md.
+- Append to `.arduino/experiment-log.jsonl` via
+  `scripts/evidence_log.py add` (it validates schema + secrets).
+- Tag capability claims with the evidence tiers from README
+  ([measured]/[heuristic]/[benchmark]/[synthetic]/[stub]).
+
+## Hardware changes
+
+- One causal change per iteration (one node, one firmware, one placement).
+- Flash ONE node first; capture the fps gate before touching the mesh.
+- Never commit passwords, tokens, `secrets.yaml`, or router credentials.
+
+## Style
+
+- Python: stdlib only, argparse CLIs with `--help`, docstrings with usage.
+- Markdown: short lines, tables over prose, cite upstream URLs + dates.
+- Commits: imperative subject, body explains *why* (what gate/risk it moves).

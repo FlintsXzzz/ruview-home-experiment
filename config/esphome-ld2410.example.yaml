@@ -1,10 +1,11 @@
 # ESPHome mmWave presence node (LD2410) — pivot path if gate G2 fails.
-# TEMPLATE — verify component/entity names against current ESPHome docs
-# (https://esphome.io/components/sensor/ld2410.html) before flashing.
+# Verified against ESPHome docs via Context7 on 2026-12-14
+# (https://esphome.io/components/sensor/ld2410.html). Re-check upstream
+# before flashing; entity options evolve.
 # Secrets go in a LOCAL secrets.yaml (gitignored), never in this file.
 # Wiring (typical): LD2410 TX -> ESP32 GPIO16 (RX), RX -> GPIO17 (TX),
-# VCC 5V, GND. Adjust pins to your board. No through-wall sensing;
-# presence/still/moving only — no vitals, pose or fall output.
+# VCC 5V, GND. Default sensor baud is 256000 on hardware UART pins.
+# No through-wall sensing; presence/still/moving only.
 
 esphome:
   name: presence-mmwave-1
@@ -20,20 +21,33 @@ wifi:
 
 logger:
 
+api:
+ota:
+  platform: esphome
+
 uart:
   tx_pin: GPIO17
   rx_pin: GPIO16
-  baud_rate: 115200
+  baud_rate: 256000
+  parity: NONE
+  stop_bits: 1
 
 ld2410:
 
+binary_sensor:
+  - platform: ld2410
+    has_target:
+      name: "Presence"
+    has_moving_target:
+      name: "Moving Target"
+    has_still_target:
+      name: "Still Target"
+
 sensor:
   - platform: ld2410
-    presence:
-      name: "Presence"
-    moving_target:
-      name: "Moving Target"
-    still_target:
-      name: "Still Target"
     detection_distance:
       name: "Detection Distance"
+    moving_distance:
+      name: "Moving Distance"
+    still_distance:
+      name: "Still Distance"

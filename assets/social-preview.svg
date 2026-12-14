@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" role="img" aria-label="RuView Home Experiment — DIY ESP32 WiFi spatial sensing">
+  <rect width="1280" height="640" fill="#0b1220"/>
+  <defs>
+    <linearGradient id="wave" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#22d3ee"/>
+      <stop offset="1" stop-color="#818cf8"/>
+    </linearGradient>
+  </defs>
+  <!-- ESP32 board -->
+  <rect x="150" y="250" width="220" height="140" rx="16" fill="#111c33" stroke="#22d3ee" stroke-width="3"/>
+  <rect x="185" y="285" width="70" height="70" rx="8" fill="none" stroke="#22d3ee" stroke-width="3"/>
+  <circle cx="330" cy="320" r="10" fill="#22d3ee"/>
+  <g stroke="#22d3ee" stroke-width="4" fill="none" stroke-linecap="round">
+    <path d="M410 270 a70 70 0 0 1 0 100"/>
+    <path d="M445 240 a115 115 0 0 1 0 160"/>
+    <path d="M480 210 a160 160 0 0 1 0 220"/>
+    <path d="M515 180 a205 205 0 0 1 0 280"/>
+  </g>
+  <!-- person silhouette sensed by waves -->
+  <g fill="none" stroke="url(#wave)" stroke-width="6" stroke-linecap="round">
+    <circle cx="980" cy="215" r="34"/>
+    <path d="M980 260 L980 380 M980 300 L915 355 M980 300 L1045 355 M980 380 L925 480 M980 380 L1035 480"/>
+  </g>
+  <circle cx="980" cy="215" r="6" fill="#818cf8"/>
+  <text x="640" y="540" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="54" font-weight="700" fill="#e8f6ff" text-anchor="middle">RuView Home Experiment</text>
+  <text x="640" y="592" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="27" fill="#7dd3fc" text-anchor="middle">DIY ESP32 WiFi spatial sensing — presence, motion &amp; vitals from CSI</text>
+</svg>

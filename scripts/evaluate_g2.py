@@ -140,6 +140,35 @@ def evaluate(events, empty_window, trials, thresholds, perturb_window=None):
     }
 
 
+def compare_verdict(ruview_res, espectre_res):
+    """One-line head-to-head: empty-room safety vs walk-in detection."""
+    ru_safer = ruview_res["empty_present_pct"] < espectre_res["empty_present_pct"]
+    esp_safer = espectre_res["empty_present_pct"] < ruview_res["empty_present_pct"]
+    ru_hits = ruview_res["hit_rate"] > espectre_res["hit_rate"]
+    esp_hits = espectre_res["hit_rate"] > ruview_res["hit_rate"]
+    if ru_safer and ru_hits:
+        return (
+            "RuView wins both axes: lower empty-room present % and "
+            "higher walk-in hit rate than the ESPectre control."
+        )
+    if esp_safer and esp_hits:
+        return (
+            "ESPectre wins both axes: lower empty-room present % and "
+            "higher walk-in hit rate than RuView."
+        )
+    if ru_safer and esp_hits:
+        return (
+            "split decision: RuView is safer on empty-room present %, "
+            "ESPectre detects more walk-ins. Judge by which failure matters here."
+        )
+    if esp_safer and ru_hits:
+        return (
+            "split decision: ESPectre is safer on empty-room present %, "
+            "RuView detects more walk-ins. Judge by which failure matters here."
+        )
+    return "tie / no clear winner on empty-room % and hit rate."
+
+
 def load_thresholds(config_path):
     defaults = {"g2_empty_max_present_pct": 20.0, "g2_min_hit_rate": 0.9}
     if config_path and Path(config_path).exists():
@@ -194,6 +223,9 @@ def main(argv=None):
             trials,
             thresholds,
             perturb_window=perturb_window,
+        )
+        report["comparison_verdict"] = compare_verdict(
+            report["ruview"], report["espectre_control"]
         )
         report["comparison"] = (
             "ESPectre senses motion (cannot prove empty/count people); "

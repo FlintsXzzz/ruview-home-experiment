@@ -1,5 +1,6 @@
 # ESPHome BLE proxy node for Bermuda (Home Assistant room presence).
-# TEMPLATE — verify against current ESPHome docs before flashing.
+# Baseline aligned with ESPHome docs (Context7 check 2026-12-14):
+# https://esphome.io/components/bluetooth_proxy.html
 # Secrets go in a LOCAL secrets.yaml (gitignored), never in this file.
 # Bermuda itself is configured in Home Assistant (HACS integration
 # "Bermuda"); this node only proxies BLE advertisements over ESPHome.
@@ -8,9 +9,10 @@
 
 esphome:
   name: ble-proxy-1
+  name_add_mac_suffix: true
 
 esp32:
-  board: esp32dev
+  variant: esp32
   framework:
     type: esp-idf
 
@@ -19,6 +21,13 @@ wifi:
   password: !secret wifi_password
 
 logger:
+
+api:
+
+ota:
+  platform: esphome
+
+esp32_ble_tracker:
 
 bluetooth_proxy:
   active: true

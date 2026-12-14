@@ -1,0 +1,15 @@
+[project]
+name = "ruview-home-experiment"
+version = "0.1.0"
+description = "DIY ESP32 WiFi-CSI spatial sensing on a home router: receiver, gate evaluators, evidence loop"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = []
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
