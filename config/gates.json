@@ -1,0 +1,7 @@
+{
+  "notes": "Proposed decision thresholds from PLAN.md (my criteria, not vendor claims).",
+  "g1_min_hz": 15,
+  "g2_empty_max_present_pct": 20.0,
+  "g2_min_hit_rate": 0.9,
+  "g3_max_mae_bpm": 2.0
+}

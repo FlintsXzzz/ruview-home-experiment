@@ -32,6 +32,24 @@ host-only Docker demo (Step 0 in [PLAN.md](PLAN.md)).
   counting, Matter — the upstream repo's own docs label these experimental,
   first-cut, or stubbed (live pose model: 3.0% PCK@20, `confidence=0` runtime).
 
+## Experiment harness (host-side, no hardware)
+
+Stdlib-only Python in `scripts/` scores the gates objectively once logs
+exist; `tests/` covers the evaluator logic with synthetic fixtures
+(arithmetic proof only — never evidence about a real sensor):
+
+```bash
+python3 -m unittest discover -s tests -v        # 23 tests, no dependencies
+python3 scripts/evidence_log.py validate .arduino/experiment-log.jsonl
+python3 scripts/evaluate_g2.py --ruview events-ruview.jsonl \
+    [--espectre events-espectre.jsonl] --empty START,END --trials trials.json
+python3 scripts/evaluate_g3.py --samples samples.jsonl --segments segments.json
+```
+
+Thresholds live in `config/gates.json`. Pivot guidance per failed gate:
+[`docs/alternatives-pivot-runbook.md`](docs/alternatives-pivot-runbook.md);
+control-arm recording format: [`docs/espectre-control-arm.md`](docs/espectre-control-arm.md).
+
 ## What the research says (2026-12-14)
 
 A 4+3-lane primary-source audit of ruvnet/RuView found: coarse presence/motion
@@ -54,6 +72,11 @@ verdict in one real room.
 - `.arduino/experiment-log.jsonl` — append-only evidence log (proof stages:
   host → target → system; nothing counted without an observation).
 - `.arduino/evidence/` — photos/logs per proof stage (created as steps run).
+- `scripts/` — evidence-log validator/appender, G2 presence evaluator
+  (RuView + ESPectre control), G3 paced-breathing evaluator.
+- `config/gates.json` — gate thresholds (PLAN.md criteria, machine-readable).
+- `tests/` — stdlib unittest suite over synthetic fixtures.
+- `docs/` — ESPectre control-arm checklist; alternatives pivot runbook.
 
 ## Safety & privacy notes
 

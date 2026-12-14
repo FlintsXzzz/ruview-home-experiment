@@ -1,0 +1,87 @@
+"""Tests for scripts/evaluate_g2.py — synthetic event streams only.
+
+These fixtures validate the evaluator arithmetic. They are NOT evidence
+about any real sensor.
+"""
+
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+
+import evaluate_g2 as g2
+
+EPS = [(0.0, False), (10.0, True), (20.0, False), (30.0, True)]
+
+
+class TestParseTs(unittest.TestCase):
+    def test_epoch_passthrough(self):
+        self.assertEqual(g2.parse_ts(42.5), 42.5)
+
+    def test_numeric_string_epoch(self):
+        self.assertEqual(g2.parse_ts("1000"), 1000.0)
+
+    def test_iso_zulu(self):
+        self.assertEqual(g2.parse_ts("2026-12-14T00:00:00Z"), 1797206400.0)
+
+
+class TestFractionOn(unittest.TestCase):
+    def test_empty_window_all_off(self):
+        self.assertEqual(g2.fraction_on([(0.0, False)], 0.0, 100.0), 0.0)
+
+    def test_half_on(self):
+        # off 0-50, on 50-100 => 50%
+        self.assertAlmostEqual(
+            g2.fraction_on([(0.0, False), (50.0, True)], 0.0, 100.0), 50.0
+        )
+
+    def test_window_clipping(self):
+        # on from t=10; window 20-30 fully on
+        self.assertEqual(
+            g2.fraction_on(EPS, 20.0, 30.0), 0.0
+        )  # off at 20, next on at 30 (instant)
+        self.assertEqual(g2.fraction_on(EPS, 11.0, 19.0), 100.0)
+
+
+class TestDetectionLatency(unittest.TestCase):
+    def test_detects_after_enter(self):
+        # enter at 25, next on-event at 30 => 5s
+        self.assertEqual(g2.detection_latency(EPS, 25.0, 100.0), 5.0)
+
+    def test_already_on_at_enter(self):
+        self.assertEqual(g2.detection_latency(EPS, 15.0, 100.0), 0.0)
+
+    def test_missed_trial(self):
+        self.assertIsNone(g2.detection_latency([(0.0, False)], 10.0, 100.0))
+
+
+class TestEvaluate(unittest.TestCase):
+    def test_passing_scenario(self):
+        events = [(0.0, False), (100.0, True)]  # empty window 0-100 clean
+        trials = [{"enter": 200.0, "exit": 300.0}]
+        ev = [(0.0, False), (205.0, True), (290.0, False)]
+        res = g2.evaluate(
+            ev,
+            empty_window=(0.0, 100.0),
+            trials=trials,
+            thresholds={"g2_empty_max_present_pct": 20.0, "g2_min_hit_rate": 0.9},
+        )
+        self.assertEqual(res["empty_present_pct"], 0.0)
+        self.assertEqual(res["hits"], 1)
+        self.assertTrue(res["pass"])
+
+    def test_false_present_fails(self):
+        ev = [(0.0, True)]  # always present, even empty room
+        res = g2.evaluate(
+            ev,
+            empty_window=(0.0, 100.0),
+            trials=[{"enter": 200.0, "exit": 300.0}],
+            thresholds={"g2_empty_max_present_pct": 20.0, "g2_min_hit_rate": 0.9},
+        )
+        self.assertFalse(res["pass"])
+        self.assertEqual(res["empty_present_pct"], 100.0)
+
+
+if __name__ == "__main__":
+    unittest.main()

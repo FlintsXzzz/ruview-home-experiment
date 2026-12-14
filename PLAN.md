@@ -204,7 +204,10 @@ Append one line per action to `.arduino/experiment-log.jsonl` (schema seeded
 in this workspace):
 `{"ts","step","proof_stage","board","firmware","server_digest","action","observed","expected","verdict","artifact"}`.
 No WiFi passwords, tokens, or IP-identifying data beyond your LAN's own notes
-in the log.
+in the log. The `scripts/evidence_log.py` CLI validates schema/secret patterns
+and appends entries; `scripts/evaluate_g2.py` / `evaluate_g3.py` score gates
+G2 (incl. ESPectre control-arm comparison) and G3 against `config/gates.json`.
+Their tests use synthetic fixtures only — evaluator proof, never sensor evidence.
 
 ## Rollback
 
