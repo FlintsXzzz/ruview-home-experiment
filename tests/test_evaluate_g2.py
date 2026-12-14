@@ -83,5 +83,28 @@ class TestEvaluate(unittest.TestCase):
         self.assertEqual(res["empty_present_pct"], 100.0)
 
 
+class TestPerturbWindow(unittest.TestCase):
+    def test_perturb_present_fraction_reported(self):
+        # present (fan running) for half the perturbation window
+        ev = [(0.0, False), (100.0, True), (150.0, False)]
+        res = g2.evaluate(
+            ev,
+            empty_window=(0.0, 50.0),
+            trials=[{"enter": 200.0, "exit": 300.0}],
+            thresholds={"g2_empty_max_present_pct": 20.0, "g2_min_hit_rate": 0.9},
+            perturb_window=(100.0, 200.0),
+        )
+        self.assertEqual(res["perturb_present_pct"], 50.0)
+
+    def test_no_perturb_window_by_default(self):
+        res = g2.evaluate(
+            [(0.0, False)],
+            empty_window=(0.0, 50.0),
+            trials=[],
+            thresholds={"g2_empty_max_present_pct": 20.0, "g2_min_hit_rate": 0.9},
+        )
+        self.assertIsNone(res["perturb_present_pct"])
+
+
 if __name__ == "__main__":
     unittest.main()

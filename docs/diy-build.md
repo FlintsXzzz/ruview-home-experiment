@@ -60,7 +60,7 @@ board; don't mix on the same node during an experiment.
 ```bash
 # 1) Receiver (calibration = empty room, default 60 s)
 python3 scripts/csi_receiver.py --bind 0.0.0.0 --port 5005 \
-    --calibration-secs 60 --out events.jsonl
+    --calibration-secs 60 --out events.jsonl --vitals-out vitals.jsonl
 
 # 2) From a second terminal/shell: stimulate traffic so the AP talks
 #    to the node often enough to yield ~20 CSI frames/s
@@ -75,7 +75,12 @@ The receiver validates magic, counts frames/bad packets to stderr every
 10 s (watch the fps), and emits `{"ts", "state", "node_id"}` JSONL on
 state changes. Presence = adaptive amplitude-delta heuristic (upstream
 Tier-2 class): expect possible edge flicker and fan/microwave false
-positives — that's what gate G2 measurement is for.
+positives — that's what gate G2 measurement is for. `--vitals-out` additionally
+records the node's own 1 Hz Tier-2 vitals packets (presence/motion/fall
+flags, breathing/HR estimates, person count) — edge heuristics, logged
+for cross-checking against the receiver's own events, never as ground
+truth. `--perturb START,END` scores the fan/microwave window as a
+diagnostic percentage (not gated).
 
 Windows firewall (if receiver sees nothing):
 
@@ -87,7 +92,7 @@ netsh advfirewall firewall add rule name="ESP32 CSI" dir=in action=allow protoco
 
 ```bash
 python3 scripts/evaluate_g2.py --ruview events.jsonl \
-    --empty START,END --trials trials.json \
+    --empty START,END --trials trials.json [--perturb START,END] \
     --config config/gates.json --out g2-result.json
 ```
 

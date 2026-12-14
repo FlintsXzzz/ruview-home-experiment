@@ -68,6 +68,50 @@ def parse_frame(data):
     }
 
 
+VITALS_MAGIC_LE = struct.pack("<I", 0xC5110002)
+VITALS_MAGIC_BE = struct.pack(">I", 0xC5110002)
+VITALS_FMT = "<IBBHIbBHffII"  # 32 bytes, see upstream spec in tests
+
+
+def parse_vitals_packet(data):
+    """Parse one 32-byte Tier-2 vitals packet (magic 0xC5110002).
+
+    Returns dict with presence/fall/motion flags, breathing/heart-rate
+    (node-estimated, experimental), persons, motion energy and score —
+    or None for bad magic / truncated input. Values are the node's own
+    edge heuristics, NOT validated measurements.
+    """
+    if len(data) < 32 or data[:4] not in (VITALS_MAGIC_LE, VITALS_MAGIC_BE):
+        return None
+    (
+        magic,
+        node_id,
+        flags,
+        breath_x100,
+        hr_x10000,
+        rssi,
+        persons,
+        _reserved1,
+        motion_energy,
+        presence_score,
+        ts_ms,
+        _reserved2,
+    ) = struct.unpack(VITALS_FMT, data[:32])
+    return {
+        "node_id": node_id,
+        "presence": bool(flags & 0x01),
+        "fall": bool(flags & 0x02),
+        "motion": bool(flags & 0x04),
+        "breathing_bpm": breath_x100 / 100.0,
+        "heart_rate_bpm": hr_x10000 / 10000.0,
+        "rssi": rssi,
+        "persons": persons,
+        "motion_energy": motion_energy,
+        "presence_score": presence_score,
+        "timestamp_ms": ts_ms,
+    }
+
+
 class PresenceHeuristic:
     """Adaptive amplitude-delta presence detector for one node."""
 
@@ -116,7 +160,7 @@ class PresenceHeuristic:
         return {"ts": ts, "state": new_state}
 
 
-def serve(bind, port, calibration_secs, out, duration=0.0):
+def serve(bind, port, calibration_secs, out, duration=0.0, vitals_out=None):
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.bind((bind, port))
     sock.settimeout(1.0)
@@ -140,12 +184,14 @@ def serve(bind, port, calibration_secs, out, duration=0.0):
                 continue
             frame = parse_frame(data)
             if frame is None:
-                # Count non-CSI packets (vitals 0xC5110002 etc.) separately-ish.
-                if len(data) >= 4 and data[:4] in (
-                    struct.pack("<I", 0xC5110002),
-                    struct.pack(">I", 0xC5110002),
-                ):
+                vitals = parse_vitals_packet(data)
+                if vitals is not None:
                     other += 1
+                    if vitals_out is not None:
+                        rec = {"ts": round(time.time(), 3)}
+                        rec.update(vitals)
+                        vitals_out.write(json.dumps(rec) + "\n")
+                        vitals_out.flush()
                 else:
                     bad += 1
                 continue
@@ -198,13 +244,30 @@ def main(argv=None):
         help="stop after N seconds (0 = run until Ctrl-C)",
     )
     ap.add_argument("--out", default=None, help="events JSONL path (default stdout)")
+    ap.add_argument(
+        "--vitals-out",
+        default=None,
+        help="Tier-2 vitals packets JSONL path (default: count only)",
+    )
     args = ap.parse_args(argv)
     out = open(args.out, "a", encoding="utf-8") if args.out else sys.stdout
+    vitals_out = (
+        open(args.vitals_out, "a", encoding="utf-8") if args.vitals_out else None
+    )
     try:
-        return serve(args.bind, args.port, args.calibration_secs, out, args.duration)
+        return serve(
+            args.bind,
+            args.port,
+            args.calibration_secs,
+            out,
+            args.duration,
+            vitals_out=vitals_out,
+        )
     finally:
         if args.out:
             out.close()
+        if vitals_out:
+            vitals_out.close()
 
 
 if __name__ == "__main__":

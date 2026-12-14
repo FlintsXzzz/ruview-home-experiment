@@ -100,7 +100,7 @@ def detection_latency(events, enter_ts, search_end):
     return None
 
 
-def evaluate(events, empty_window, trials, thresholds):
+def evaluate(events, empty_window, trials, thresholds, perturb_window=None):
     start, end = empty_window
     pct = fraction_on(events, start, end)
     results = []
@@ -124,8 +124,14 @@ def evaluate(events, empty_window, trials, thresholds):
         and pct <= thresholds["g2_empty_max_present_pct"]
         and hit_rate >= thresholds["g2_min_hit_rate"]
     )
+    perturb_pct = (
+        round(fraction_on(events, perturb_window[0], perturb_window[1]), 2)
+        if perturb_window
+        else None
+    )
     return {
         "empty_present_pct": round(pct, 2),
+        "perturb_present_pct": perturb_pct,
         "trials_total": total,
         "hits": hits,
         "hit_rate": round(hit_rate, 3),
@@ -148,6 +154,12 @@ def main(argv=None):
         "--espectre", default=None, help="ESPectre control events JSONL (Step 4b)"
     )
     ap.add_argument("--empty", required=True, help="START,END empty-room window")
+    ap.add_argument(
+        "--perturb",
+        default=None,
+        help="START,END perturbation window (fan/microwave test), "
+        "reported as perturb_present_pct (diagnostic, not gated)",
+    )
     ap.add_argument("--trials", required=True, help="trials JSON file")
     ap.add_argument("--config", default="config/gates.json")
     ap.add_argument("--out", default=None)
@@ -157,6 +169,10 @@ def main(argv=None):
     start_s, end_s = args.empty.split(",", 1)
     empty_window = (parse_ts(start_s), parse_ts(end_s))
     trials = json.loads(Path(args.trials).read_text(encoding="utf-8"))
+    perturb_window = None
+    if args.perturb:
+        p_s, p_e = args.perturb.split(",", 1)
+        perturb_window = (parse_ts(p_s), parse_ts(p_e))
 
     report = {
         "gate": "G2",
@@ -165,11 +181,19 @@ def main(argv=None):
         },
     }
     report["ruview"] = evaluate(
-        load_events(args.ruview), empty_window, trials, thresholds
+        load_events(args.ruview),
+        empty_window,
+        trials,
+        thresholds,
+        perturb_window=perturb_window,
     )
     if args.espectre:
         report["espectre_control"] = evaluate(
-            load_events(args.espectre), empty_window, trials, thresholds
+            load_events(args.espectre),
+            empty_window,
+            trials,
+            thresholds,
+            perturb_window=perturb_window,
         )
         report["comparison"] = (
             "ESPectre senses motion (cannot prove empty/count people); "

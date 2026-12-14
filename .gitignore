@@ -1,4 +1,5 @@
 # Secrets — never commit
+secrets.yaml
 .wifi-pass
 *wifi-pass*
 .env

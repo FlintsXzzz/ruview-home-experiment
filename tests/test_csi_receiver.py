@@ -86,5 +86,60 @@ class TestPresenceHeuristic(unittest.TestCase):
             self.assertIsNone(h.feed([float(t), 1.0], float(t)))
 
 
+def make_vitals(
+    node_id=1,
+    flags=0b101,
+    breath_x100=1200,
+    hr_x10000=720000,
+    rssi=-42,
+    persons=1,
+    motion=0.5,
+    score=0.9,
+    ts_ms=123456,
+):
+    """Vitals packet per upstream spec (32 bytes):
+    magic | node u8 | flags u8 | breathing u16 (bpm*100) | HR u32 (bpm*10000)
+    | rssi i8 | persons u8 | reserved u16 | motion f32 | score f32
+    | timestamp_ms u32 | reserved u32.
+    Flags: bit0 presence, bit1 fall, bit2 motion."""
+    return struct.pack(
+        "<IBBHIbBHffII",
+        0xC5110002,
+        node_id,
+        flags,
+        breath_x100,
+        hr_x10000,
+        rssi,
+        persons,
+        0,
+        motion,
+        score,
+        ts_ms,
+        0,
+    )
+
+
+class TestParseVitalsPacket(unittest.TestCase):
+    def test_roundtrip(self):
+        v = rx.parse_vitals_packet(make_vitals())
+        self.assertIsNotNone(v)
+        self.assertEqual(v["node_id"], 1)
+        self.assertTrue(v["presence"])
+        self.assertFalse(v["fall"])
+        self.assertTrue(v["motion"])
+        self.assertAlmostEqual(v["breathing_bpm"], 12.0)
+        self.assertAlmostEqual(v["heart_rate_bpm"], 72.0)
+        self.assertEqual(v["persons"], 1)
+        self.assertAlmostEqual(v["presence_score"], 0.9)
+
+    def test_bad_magic_rejected(self):
+        bad = bytearray(make_vitals())
+        bad[3] ^= 0xFF
+        self.assertIsNone(rx.parse_vitals_packet(bytes(bad)))
+
+    def test_truncated_rejected(self):
+        self.assertIsNone(rx.parse_vitals_packet(make_vitals()[:31]))
+
+
 if __name__ == "__main__":
     unittest.main()

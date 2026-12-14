@@ -59,6 +59,16 @@ Thresholds live in `config/gates.json`. Pivot guidance per failed gate:
 [`docs/alternatives-pivot-runbook.md`](docs/alternatives-pivot-runbook.md);
 control-arm recording format: [`docs/espectre-control-arm.md`](docs/espectre-control-arm.md).
 
+## Evidence tiers used here
+
+Every capability claim in this repo is tagged: **[measured]** real
+hardware + artifact · **[heuristic]** DSP rule, accuracy unvalidated ·
+**[benchmark]** public dataset, author-run · **[synthetic]** simulator
+only · **[stub]** documented, not implemented. Vendor numbers are claims
+until measured in your room (gates G1–G3). Full landscape, privacy rules
+and learning path: [`docs/landscape.md`](docs/landscape.md) ·
+[`docs/privacy.md`](docs/privacy.md) · [`docs/learning-path.md`](docs/learning-path.md).
+
 ## What the research says (2026-12-14)
 
 A 4+3-lane primary-source audit of ruvnet/RuView found: coarse presence/motion
@@ -85,7 +95,10 @@ verdict in one real room.
   (RuView + ESPectre control), G3 paced-breathing evaluator.
 - `config/gates.json` — gate thresholds (PLAN.md criteria, machine-readable).
 - `tests/` — stdlib unittest suite over synthetic fixtures.
-- `docs/` — DIY build guide; ESPectre control-arm checklist; alternatives pivot runbook.
+- `docs/` — DIY build guide; landscape matrix; privacy; learning path;
+  ESPectre control-arm checklist; alternatives pivot runbook; budget.
+- `config/esphome-*.example.yaml` — Bermuda BLE-proxy and LD2410 mmWave
+  ESPHome templates (pivot paths; verify against ESPHome docs).
 
 ## Safety & privacy notes
 
