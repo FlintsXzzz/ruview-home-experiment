@@ -32,10 +32,12 @@ Gate G2 is scored by `scripts/evaluate_g2.py`, which consumes JSONL events:
 - `state`: on-states `present|motion|occupied|active|on`;
   off-states `absent|clear|away|empty|unoccupied|off`.
 - RuView: export presence state changes from the sensing server/MQTT entities.
-- ESPectre: export motion state changes from its ESPHome/MQTT entities.
-  (HA history export or `mosquitto_sub` on its state topic → convert to the
-  JSONL above; conversion is manual for v1 — automating capture is a
-  future script, gated on real hardware existing.)
+- ESPectre: capture its ESPHome/MQTT motion state with
+  `scripts/mqtt_to_jsonl.py` (needs `pip install paho-mqtt`, see
+  `requirements-optional.txt`):
+  `python3 scripts/mqtt_to_jsonl.py --host <HA_HOST> --topic "esphome/<node>/sensor/motion/state" --out events-espectre.jsonl`
+  — dedupes state changes and emits the same JSONL shape. Verify the
+  exact topic from your ESPHome config/HA entity first.
 - Trials file: `[{"enter": <ts>, "exit": <ts>}, ...]` — one entry per
   walk-in/walk-out; the evaluator searches for the first on-event inside.
 

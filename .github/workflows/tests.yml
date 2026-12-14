@@ -16,3 +16,5 @@ jobs:
         run: python3 -m unittest discover -s tests -v
       - name: Validate evidence log schema
         run: python3 scripts/evidence_log.py validate .arduino/experiment-log.jsonl
+      - name: Check relative markdown links
+        run: python3 scripts/check_links.py .

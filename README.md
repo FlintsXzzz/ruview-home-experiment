@@ -98,8 +98,9 @@ verdict in one real room.
 - `.arduino/experiment-log.jsonl` — append-only evidence log (proof stages:
   host → target → system; nothing counted without an observation).
 - `.arduino/evidence/` — photos/logs per proof stage (created as steps run).
-- `scripts/` — evidence-log validator/appender, G2 presence evaluator
-  (RuView + ESPectre control), G3 paced-breathing evaluator.
+- `scripts/` — CSI receiver (+replay, Tier-2 vitals), UDP poke, MQTT→JSONL
+  capture for the control arm, G1/G2/G3 gate evaluators, evidence-log
+  validator, markdown link checker, synthetic smoke demo (`make smoke`).
 - `config/gates.json` — gate thresholds (PLAN.md criteria, machine-readable).
 - `tests/` — stdlib unittest suite over synthetic fixtures.
 - `docs/` — DIY build guide; architecture; landscape matrix; privacy;

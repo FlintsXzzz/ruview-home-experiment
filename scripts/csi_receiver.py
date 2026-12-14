@@ -205,6 +205,13 @@ def serve(bind, port, calibration_secs, out, duration=0.0, vitals_out=None):
         file=sys.stderr,
         flush=True,
     )
+    if bind == "0.0.0.0":
+        print(
+            "warning: binding all interfaces — firewall UDP to your LAN "
+            "only, never port-forward (docs/privacy.md)",
+            file=sys.stderr,
+            flush=True,
+        )
     try:
         while True:
             if duration and time.time() - started >= duration:
