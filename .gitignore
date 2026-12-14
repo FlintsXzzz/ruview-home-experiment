@@ -1,0 +1,12 @@
+# Secrets — never commit
+.wifi-pass
+*wifi-pass*
+.env
+.env.*
+*.token
+secrets/
+
+# Local artifacts
+__pycache__/
+*.pyc
+.DS_Store

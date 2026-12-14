@@ -1,0 +1,61 @@
+# ruview-home-experiment
+
+Does [RuView](https://github.com/ruvnet/RuView) WiFi-CSI sensing actually work
+in a real home room? This repo is the experiment: BOM, flashing/calibration
+protocol, measurement gates, and an evidence log — measured in one room,
+against explicit pass criteria, instead of trusting README numbers.
+
+Upstream project: https://github.com/ruvnet/RuView (MIT). This repo does not
+fork it; RuView is used as-is (Docker image + versioned firmware bundles),
+pinned by digest/checksum for reproducibility.
+
+## Status
+
+🧪 **Planned, not yet run.** No physical evidence exists yet — the log entry
+in `.arduino/experiment-log.jsonl` is marked `unverified`. First step is the
+host-only Docker demo (Step 0 in [PLAN.md](PLAN.md)).
+
+## The experiment in one screen
+
+- **Hardware (~$54):** 3× ESP32-S3-DevKitC-1 (8 MB) + USB cables/adapter +
+  existing 2.4 GHz router + laptop/Pi aggregator.
+- **Pipeline:** ESP32-S3 CSI → UDP:5005 → RuView sensing server → dashboard /
+  Home Assistant (MQTT).
+- **Gates (proposed pass criteria, not vendor claims):**
+  - G1 yield: ≥15 Hz CSI/node sustained 10 min, no stalls
+  - G2 presence: empty room "present" <20% of 10 min; ≥9/10 walk-ins detected
+  - G3 breathing: MAE ≤2 brpm vs metronome-paced breathing (12 and 18/min)
+- **Non-goals:** pose, heart-rate accuracy, sleep staging/apnea, person
+  counting, Matter — the upstream repo's own docs label these experimental,
+  first-cut, or stubbed (live pose model: 3.0% PCK@20, `confidence=0` runtime).
+
+## What the research says (2026-12-14)
+
+A 4+3-lane primary-source audit of ruvnet/RuView found: coarse presence/motion
+rests on real code and established WiFi-CSI science; the offline MM-Fi pose
+benchmark (82.69% PCK@20) is author-run and unreproduced; no independent party
+has reproduced any headline capability, and open upstream issues report
+presence at chance under controls (#1440), a presence head that never outputs
+"absent" (#1521), and 99.6% "present" in an empty room (#2522). Verdict:
+**safe to experiment, unsafe to rely on.** This repo exists to test that
+verdict in one real room.
+
+## Layout
+
+- `PLAN.md` — the full weekend protocol: buy list, one-node-first flashing,
+  calibration, G1–G4 measurements, Home Assistant step, decision tree
+  (including when to pivot to mmWave presence/vitals sensors).
+- `.arduino/goal.md` — target, success criteria, non-goals, stop conditions.
+- `.arduino/board-profile.md` — exact board/firmware/server pinning.
+- `.arduino/next-todo.md` — the single next action.
+- `.arduino/experiment-log.jsonl` — append-only evidence log (proof stages:
+  host → target → system; nothing counted without an observation).
+- `.arduino/evidence/` — photos/logs per proof stage (created as steps run).
+
+## Safety & privacy notes
+
+- CSI sensing sees through walls: household members are told it's running.
+- Server HTTP binds loopback only; UDP ingest is allowlist-only; the API
+  token is generated locally and never committed (see `.gitignore`).
+- WiFi passwords go in a local password-file, never in this repo.
+- Not a medical or safety device. No real fall tests.
