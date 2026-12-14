@@ -22,7 +22,7 @@ target IP it prints — provisioning typos are the usual cause.
 The heuristic is a threshold on amplitude delta; edges spike it.
 Judge by fractions, not single events: `evaluate_g2.py` integrates
 time-weighted percentages and the perturbation window exists exactly
-to quantify this. `scripts/episodes.py --min-duration 5` hides
+to quantify this. `scripts/episodes.py --events events.jsonl --min-duration 5` hides
 sub-5 s flicker when eyeballing timelines.
 
 ## Replay vs live — what's the difference?
@@ -35,7 +35,7 @@ or [host], live node = [target]/[system] only with real captures.
 
 ## Can it detect who / how many / heart rate?
 
-Not credibly today — that's measured, not modesty. Person count in the
+Not credibly today — that's the [measured] verdict of the research audits, not modesty. Person count in the
 Tier-2 vitals packet is a slot heuristic; heart rate needs a phase
 reference a single-antenna ESP32 doesn't have (field-wide finding);
 identity is impossible from CSI presence events here. ESPectre control

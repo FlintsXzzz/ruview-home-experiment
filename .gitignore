@@ -7,6 +7,13 @@ secrets.yaml
 *.token
 secrets/
 
+# Experiment outputs — presence timelines are sensitive, keep local
+events*.jsonl
+vitals*.jsonl
+stats*.jsonl
+*-result.json
+episodes*.json
+
 # Local artifacts
 __pycache__/
 *.pyc

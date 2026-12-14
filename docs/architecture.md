@@ -27,7 +27,7 @@ flowchart LR
 1. **Sensing:** ESP32 captures per-subcarrier I/Q from AP frames
    (1 antenna; subcarrier count varies by bandwidth/packet type per
    Espressif CSI docs). RuView firmware streams ADR-018
-   (UDP/5005, ~20 Hz) plus 1 Hz Tier-2 vitals packets computed on-node.
+   (UDP/5005, ~20 Hz) plus 1 Hz Tier-2 vitals packets computed on-node [heuristic].
 2. **Aggregation (your laptop):** `csi_receiver.py` parses frames,
   calibrates 60 s of empty-room baseline per node, emits presence
    state-change events. Vitals packets are logged separately as
@@ -39,7 +39,7 @@ flowchart LR
    perturbation %) and `evaluate_g3.py` (paced-breathing MAE) judge
    against `config/gates.json`. Outputs are JSON artifacts.
 5. **Evidence:** every step appends a proof-staged entry
-   (host → target → system) via `evidence_log.py`; no stage upgrades
+   (host → target → system → deployment) via `evidence_log.py`; no stage upgrades
    another. Synthetic fixtures validate arithmetic only.
 
 ## Failure modes by layer

@@ -6,7 +6,7 @@ Triggers are the PLAN.md gates. Every path below was verified in the
 ## If G1 fails (CSI yield: stalls, 0 pps, ENOMEM)
 
 1. Bounded debugging first (PLAN.md Step 1 troubleshooting branch): AP rate
-   config (2.4 GHz, not 802.11b), `csi-udp-poke.py` traffic helper, spare board.
+   config (2.4 GHz, not 802.11b), `scripts/csi_poke.py` traffic helper, spare board.
 2. If firmware yield is the blocker, learn the capture stack directly:
    - Espressif `esp-csi` (Apache-2.0, https://github.com/espressif/esp-csi) —
      vendor source of the CSI itself, incl. `esp_wifi_sensing` demo.

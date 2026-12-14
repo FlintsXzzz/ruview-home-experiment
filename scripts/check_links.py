@@ -15,15 +15,18 @@ import re
 import sys
 from pathlib import Path
 
-MD_LINK_RE = re.compile(r"\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
-IMG_SRC_RE = re.compile(r'<img[^>]+src="([^"]+)"')
+MD_LINK_RE = re.compile(r"\]\(([^)\s]+)(?:\s+(?:\"[^\"]*\"|'[^']*'))?\)")
+IMG_SRC_RE = re.compile(r"<img[^>]+src\s*=\s*(?:\"([^\"]+)\"|'([^']+)')", re.I)
 SKIP_PREFIXES = ("http://", "https://", "mailto:", "data:", "#", "//")
 
 
-def find_links(md_text):
+def find_links(md_text: str) -> list[str]:
     targets = []
-    for m in list(MD_LINK_RE.finditer(md_text)) + list(IMG_SRC_RE.finditer(md_text)):
-        raw = m.group(1).strip()
+    raws = [m.group(1) for m in MD_LINK_RE.finditer(md_text)]
+    for m in IMG_SRC_RE.finditer(md_text):
+        raws.append(m.group(1) or m.group(2) or "")
+    for raw in raws:
+        raw = raw.strip()
         if raw.startswith(SKIP_PREFIXES):
             continue
         target = raw.split("#", 1)[0].split("?", 1)[0]
@@ -32,23 +35,33 @@ def find_links(md_text):
     return targets
 
 
-def check(root):
+def check(root: str | Path) -> list[str]:
     root = Path(root)
+    if not root.is_dir():
+        raise ValueError(f"root does not exist or is not a directory: {root}")
+    root_resolved = root.resolve()
     broken = []
     for md in sorted(root.rglob("*.md")):
         if ".git" in md.parts:
             continue
         for target in find_links(md.read_text(encoding="utf-8", errors="replace")):
-            if not (md.parent / target).exists():
+            resolved = (md.parent / target).resolve()
+            if not resolved.is_relative_to(root_resolved):
+                broken.append(f"{md.relative_to(root)}: {target} (escapes root)")
+            elif not resolved.exists():
                 broken.append(f"{md.relative_to(root)}: {target}")
     return broken
 
 
-def main(argv=None):
+def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("root", nargs="?", default=".")
     args = ap.parse_args(argv)
-    broken = check(args.root)
+    try:
+        broken = check(args.root)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     if broken:
         print("broken relative links:")
         for line in broken:

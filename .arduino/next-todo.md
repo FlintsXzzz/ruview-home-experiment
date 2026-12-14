@@ -1,26 +1,16 @@
-# Next todo
+# Next todo (current — supersedes all earlier blocks)
 
-Action: Run Step 0 host demo — pull ruvnet/wifi-densepose image, run with a
-generated RUVIEW_API_TOKEN, load http://localhost:3000; in a repo clone run
-`python archive/v1/data/proof/verify.py`.
-Owner: user (host machine). No hardware prerequisites.
-Expected evidence: dashboard loads (screenshot or note), verify.py prints
-VERDICT: PASS, `docker images --digests` output recorded.
-Proof stage: host only — proves server/dashboard path, NOT sensing.
-Gate: G0 in PLAN.md. On failure: record exact Docker error; do not order
-boards until G0 passes.
-Note: host harness implemented (scripts/ + config/gates.json + unittest
-suite, synthetic fixtures only). G2/G3 evaluators and the log validator are
-ready before any hardware exists; CI runs the suite on push.
-
-Update 2026-12-14 — Step 0 partially run:
-- verify.py deterministic replay: PASS (bit-exact, evidence/host/step0-results-2026-12-14.md)
-- Wheel synthetic breathing smoke (planted 12 BPM -> 12.00 Valid): PASS, synthetic only
-- Docker dashboard: BLOCKED — no container runtime on this host
-Next action: DIY path supersedes Docker for the first node (user
-direction 2026-12-14): obtain 1× ESP32-S3-DevKitC-1 8MB, flash RuView
-release bundle, provision with password-file, run scripts/csi_receiver.py
-+ csi_poke.py against the home 2.4 GHz router (docs/diy-build.md).
-Physical gate: node-1 CSI fps sustained ~20 Hz for 60 s (receiver stats).
-Docker dashboard check remains optional/blocked.
-Status: blocked (docker absent)
+Action: DIY node-1 bring-up per docs/diy-build.md — obtain 1× ESP32-S3-
+DevKitC-1 8 MB (recommended buy: 2 boards, docs/budget.md), flash RuView
+release bundle, provision with password-file, run receiver + poke
+against the home 2.4 GHz router.
+Owner: user (physical hardware). Host tooling is complete.
+Expected evidence: receiver stats sustained ~20 fps for 60 s (preliminary
+smoke), then `evaluate_g1.py --min-windows 60` over 10 min for gate G1;
+log via evidence_log.py (proof_stage target), artifact in
+.arduino/evidence/target/. Tracked as GitHub issue #2.
+Gate: G1 in PLAN.md. On failure: record exact symptoms, one variable at
+a time (diy-build troubleshooting); 2 bounded iterations, then pivot
+runbook. Docker dashboard half of Step 0 remains blocked/optional
+(no container runtime on host) and does not block this path.
+Status: open — awaiting hardware

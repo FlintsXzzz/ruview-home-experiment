@@ -77,10 +77,9 @@ state changes. Presence = adaptive amplitude-delta heuristic (upstream
 Tier-2 class): expect possible edge flicker and fan/microwave false
 positives — that's what gate G2 measurement is for. `--vitals-out` additionally
 records the node's own 1 Hz Tier-2 vitals packets (presence/motion/fall
-flags, breathing/HR estimates, person count) — edge heuristics, logged
+flags, breathing/HR estimates, person count) — edge heuristics [heuristic], logged
 for cross-checking against the receiver's own events, never as ground
-truth. `--perturb START,END` scores the fan/microwave window as a
-diagnostic percentage (not gated).
+truth.
 
 Windows firewall (if receiver sees nothing):
 
@@ -97,7 +96,9 @@ python3 scripts/evaluate_g2.py --ruview events.jsonl \
 ```
 
 Empty-room window = your empty 10 min; trials = walk in/out timestamps.
-Pass = false-present <20% and ≥90% walk-ins detected (config/gates.json).
+Pass = false-present ≤20% and ≥90% walk-ins detected (config/gates.json).
+`--perturb START,END` (evaluate_g2.py) additionally scores your fan/microwave
+window as a diagnostic percentage — not gated, but recorded.
 
 ## Scale out (optional, after 1 node passes G1/G2)
 

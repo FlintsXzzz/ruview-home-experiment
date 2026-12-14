@@ -22,6 +22,7 @@ Usage:
 
 import argparse
 import json
+import ipaddress
 import math
 import socket
 import struct
@@ -29,16 +30,17 @@ import sys
 import time
 from pathlib import Path
 
-MAGIC_LE = struct.pack("<I", 0xC5110001)
-MAGIC_BE = struct.pack(">I", 0xC5110001)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+MAGIC_LE = struct.pack("<I", 0xC5110001)  # ESP32 is little-endian; BE frames rejected
 HEADER_SIZE = 20  # magic(4) + node,ant,nsub,freq,seq,rssi,noise,ppdu,flags(16)
 
 
-def parse_frame(data):
+def parse_frame(data: bytes) -> dict | None:
     """Parse one ADR-018 CSI frame. Returns dict or None (bad/truncated)."""
     if len(data) < HEADER_SIZE:
         return None
-    if data[:4] not in (MAGIC_LE, MAGIC_BE):
+    if data[:4] != MAGIC_LE:
         return None
     (node_id, n_ant, n_sub, freq, seq, rssi, noise, _ppdu, _flags) = struct.unpack(
         "<BBHIIbbBB", data[4:HEADER_SIZE]
@@ -69,12 +71,11 @@ def parse_frame(data):
     }
 
 
-VITALS_MAGIC_LE = struct.pack("<I", 0xC5110002)
-VITALS_MAGIC_BE = struct.pack(">I", 0xC5110002)
+VITALS_MAGIC_LE = struct.pack("<I", 0xC5110002)  # little-endian only (see parse_frame)
 VITALS_FMT = "<IBBHIbBHffII"  # 32 bytes, see upstream spec in tests
 
 
-def parse_vitals_packet(data):
+def parse_vitals_packet(data: bytes) -> dict | None:
     """Parse one 32-byte Tier-2 vitals packet (magic 0xC5110002).
 
     Returns dict with presence/fall/motion flags, breathing/heart-rate
@@ -82,7 +83,7 @@ def parse_vitals_packet(data):
     or None for bad magic / truncated input. Values are the node's own
     edge heuristics, NOT validated measurements.
     """
-    if len(data) < 32 or data[:4] not in (VITALS_MAGIC_LE, VITALS_MAGIC_BE):
+    if len(data) < 32 or data[:4] != VITALS_MAGIC_LE:
         return None
     (
         magic,
@@ -135,24 +136,40 @@ class PresenceHeuristic:
         self._threshold = mean + self.k * std
         self._calibrated = True
 
+    MIN_CALIBRATION_SAMPLES = 5
+
     def feed(self, amplitudes, ts):
         """Feed one frame's amplitudes. Returns an event dict on state
-        change (or first post-calibration determination), else None."""
-        if self._prev is not None and len(amplitudes) == len(self._prev):
-            metric = sum(abs(a - p) for a, p in zip(amplitudes, self._prev)) / len(
-                amplitudes
-            )
-        else:
-            metric = 0.0
+        change (or first post-calibration determination), else None.
+        Empty or length-changing frames are skipped (no determination)."""
+        if not amplitudes:
+            return None
+        if self._prev is not None and len(amplitudes) != len(self._prev):
+            self._prev = list(amplitudes)
+            return None
+        had_prev = self._prev is not None
+        metric = (
+            sum(abs(a - p) for a, p in zip(amplitudes, self._prev)) / len(amplitudes)
+            if had_prev
+            else 0.0
+        )
         self._prev = list(amplitudes)
 
         if not self._calibrated:
             if self._cal_start is None:
                 self._cal_start = ts
-            if ts - self._cal_start < self.calibration_secs:
-                self._metrics.append(metric)
+            # Finalize BEFORE sampling the current frame (else a motion
+            # spike poisons its own baseline); keep collecting past the
+            # time window until the minimum sample count is met.
+            if (
+                ts - self._cal_start >= self.calibration_secs
+                and len(self._metrics) >= self.MIN_CALIBRATION_SAMPLES
+            ):
+                self._finalize_calibration()
+            else:
+                if had_prev and len(self._metrics) < 10000:
+                    self._metrics.append(metric)
                 return None
-            self._finalize_calibration()
 
         new_state = "present" if metric > self._threshold else "absent"
         if new_state == self._state:
@@ -162,15 +179,11 @@ class PresenceHeuristic:
 
 
 def _epoch(v):
-    """Epoch float from a number or ISO8601 string (naive = UTC)."""
-    if isinstance(v, (int, float)):
-        return float(v)
-    from datetime import datetime, timezone
+    """Epoch float via the shared evaluate_g2.parse_ts (single semantics:
+    numbers, numeric strings, ISO8601; bools rejected there)."""
+    from evaluate_g2 import parse_ts
 
-    dt = datetime.fromisoformat(str(v).strip().replace("Z", "+00:00"))
-    if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
-    return dt.timestamp()
+    return parse_ts(v)
 
 
 def replay_events(rows, calibration_secs=60.0):
@@ -192,13 +205,21 @@ def replay_events(rows, calibration_secs=60.0):
 
 
 def serve(
-    bind, port, calibration_secs, out, duration=0.0, vitals_out=None, stats_out=None
+    bind,
+    port,
+    calibration_secs,
+    out,
+    duration=0.0,
+    vitals_out=None,
+    stats_out=None,
+    allow_sources=(),
 ):
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.bind((bind, port))
     sock.settimeout(1.0)
     heuristics = {}
-    frames = bad = other = 0
+    networks = [ipaddress.ip_network(c) for c in allow_sources]
+    frames = bad = other = blocked = 0
     window_start = time.time()
     window_frames = 0
     started = time.time()
@@ -219,8 +240,13 @@ def serve(
             if duration and time.time() - started >= duration:
                 break
             try:
-                data, _addr = sock.recvfrom(65536)
+                data, addr = sock.recvfrom(65536)
             except socket.timeout:
+                continue
+            if networks and not any(
+                ipaddress.ip_address(addr[0]) in n for n in networks
+            ):
+                blocked += 1
                 continue
             frame = parse_frame(data)
             if frame is None:
@@ -282,11 +308,14 @@ def serve(
         pass
     finally:
         sock.close()
-    print(f"done: frames={frames} bad={bad} other={other}", file=sys.stderr)
+    print(
+        f"done: frames={frames} bad={bad} other={other} blocked={blocked}",
+        file=sys.stderr,
+    )
     return 0
 
 
-def main(argv=None):
+def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--bind", default="0.0.0.0")
     ap.add_argument("--port", type=int, default=5005)
@@ -296,6 +325,14 @@ def main(argv=None):
         type=float,
         default=0.0,
         help="stop after N seconds (0 = run until Ctrl-C)",
+    )
+    ap.add_argument(
+        "--allow-source",
+        action="append",
+        default=[],
+        metavar="CIDR",
+        help="only accept frames from this source CIDR (repeatable); "
+        "default: accept any sender on the bound interface",
     )
     ap.add_argument("--out", default=None, help="events JSONL path (default stdout)")
     ap.add_argument(
@@ -344,6 +381,7 @@ def main(argv=None):
             args.duration,
             vitals_out=vitals_out,
             stats_out=stats_out,
+            allow_sources=args.allow_source,
         )
     finally:
         if args.out:

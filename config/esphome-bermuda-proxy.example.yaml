@@ -22,10 +22,14 @@ wifi:
 
 logger:
 
+# Generate both secrets locally in secrets.yaml (gitignored) before flashing.
 api:
+  encryption:
+    key: !secret api_encryption_key
 
 ota:
   platform: esphome
+  password: !secret ota_password
 
 esp32_ble_tracker:
 

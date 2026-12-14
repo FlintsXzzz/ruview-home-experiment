@@ -2,7 +2,6 @@
 title: RuView Home Experiment Plan
 tags: [ruview, esp32-s3, wifi-csi, experiment, home-assistant]
 sourceRefs:
-  - research/ruview-deep-research-2026-12-14.md
   - https://github.com/ruvnet/RuView
   - https://raw.githubusercontent.com/ruvnet/RuView/main/firmware/esp32-csi-node/README.md
   - https://raw.githubusercontent.com/ruvnet/RuView/main/docs/build-guide.md
@@ -52,7 +51,7 @@ Do this before parts arrive. It proves the server/dashboard path only.
 ```bash
 docker pull ruvnet/wifi-densepose:latest
 export RUVIEW_API_TOKEN=$(openssl rand -hex 32)   # required; container exits 64 without it
-docker run -p 127.0.0.1:3000:3000 -e RUVIEW_API_TOKEN ruvnet/wifi-densepose:latest
+docker run -p 127.0.0.1:3000:3000 -e RUVIEW_API_TOKEN ruvnet/wifi-densepose@sha256:<digest-recorded-at-Step0-pull>
 # → http://localhost:3000  (simulated data — expected, not a sensing result)
 ```
 
@@ -92,7 +91,7 @@ python firmware/esp32-csi-node/provision.py --port <PORT> \
 0 pps → check you flashed the 8 MB bundle to an 8 MB board; low yield
 (2–9/s self-ping, cf. #2287) → set the AP to 2.4 GHz with 802.11g/n rates
 (not b), then retest with the traffic helper:
-`python scripts/csi-udp-poke.py 192.168.1.20 --hz 50 --seconds 60`.
+`python3 scripts/csi_poke.py 192.168.1.20 --hz 50 --seconds 60`.
 Persistent `ENOMEM`/stalls → swap to the spare board (isolates board vs env).
 
 Only when node 1 passes: flash nodes 2–3 the identical way, one at a time,
@@ -105,9 +104,9 @@ center (sketch/photo the placement into evidence — placement *is* a variable).
 Run the server in live mode:
 
 ```bash
-docker run -p 127.0.0.1:3000:3000 -p 5005:5005/udp \
+docker run -p 127.0.0.1:3000:3000 -p <LAN_IP>:5005:5005/udp \
   -e RUVIEW_API_TOKEN -e RUVIEW_UDP_ALLOW=<node-ip-or-cidr> \
-  -e CSI_SOURCE=esp32 ruvnet/wifi-densepose:latest
+  -e CSI_SOURCE=esp32 ruvnet/wifi-densepose@sha256:<digest-recorded-at-Step0-pull>
 ```
 
 Security notes: HTTP stays loopback-bound; UDP ingest is allowlist-only
@@ -134,9 +133,9 @@ Record raw numbers regardless of pass/fail.
 | Gate | Test | Pass criterion (proposed) | Known failure mode it probes |
 |---|---|---|---|
 | **G1 yield** | All nodes, 10 min steady | ≥15 Hz sustained, no stalls/ENOMEM | #1941/#1764/#1499-class firmware faults |
-| **G2 presence** | (a) Empty room 10 min; (b) walk in/out ×10 | (a) "present" <20% of the time; (b) ≥9/10 detected, log latency each time | #2522 (99.6% present empty), #1440 (chance-level AUC) |
+| **G2 presence** | (a) Empty room 10 min; (b) walk in/out ×10 | (a) "present" ≤20% of the time; (b) ≥9/10 detected, log latency each time | #2522 (99.6% present empty), #1440 (chance-level AUC) |
 | **G3 breathing** | 1 still occupant, paced breathing (metronome app) 12/min then 18/min, 3 min each | MAE ≤2 brpm vs paced rate | Expect ~1.4–2.6 brpm from literature; single occupant + calibration quality gate required |
-| G4 fall heuristic (optional, safe proxies only) | Sudden sit-down on couch / weighted-box drop, ×5 | Alert recorded or not; note latency | Threshold pipeline exists; accuracy unvalidated. **No real falls, ever.** |
+| G4 fall heuristic (optional, safe proxies only) | Sudden sit-down on couch / weighted-box drop, ×5 | Alert recorded or not; note latency | Threshold pipeline exists [heuristic]; accuracy unvalidated. **No real falls, ever.** |
 
 Explicitly **not** gated (record if curious, expect garbage): heart rate,
 pose skeleton, sleep stages, person count. Their repo status: HR heuristic
@@ -157,7 +156,9 @@ motion-event timelines, not occupancy claims.
 Setup: flash the optional 4th ESP32-S3 with ESPectre's ESPHome firmware
 following its repo docs; place it in the same room (edge/corner, waves crossing
 the room center). NTP-sync the aggregator host so both systems' timestamps align.
-Record ESPectre's event log to `.arduino/evidence/system/espectre-g2-<date>.log`.
+Record ESPectre events via `scripts/mqtt_to_jsonl.py` (docs/espectre-control-arm.md)
+to `.arduino/evidence/system/events-espectre.jsonl` — the evaluator consumes
+JSONL `{"ts","state"}` only; raw HA/ESPHome logs must be converted first.
 
 Protocol — mirror G2 exactly, changing one system at a time:
 1. Empty room 10 min: log ESPectre motion events vs RuView "present" %.
@@ -217,4 +218,5 @@ last-known-good release bundle + checksums before overwriting.
 
 ## Next action
 
-See `.arduino/next-todo.md` — currently: Step 0 host demo (no hardware needed).
+See `.arduino/next-todo.md` — currently: DIY node-1 flash gate
+(Step 0 host part done; Docker dashboard optional/blocked).

@@ -41,6 +41,14 @@ class TestStateTracker(unittest.TestCase):
         t = m.StateTracker()
         self.assertIsNone(t.feed("x/y", "garbage", 1.0))
 
+    def test_json_first_key_unknown_falls_through(self):
+        self.assertEqual(
+            m.payload_to_state('{"state": "unknown", "value": 1}'), "present"
+        )
+        self.assertEqual(
+            m.payload_to_state('{"state": null, "presence": true}'), "present"
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

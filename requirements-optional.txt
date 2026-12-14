@@ -1,3 +1,3 @@
 # Optional dependencies — core tooling is stdlib-only.
 # Needed only for scripts/mqtt_to_jsonl.py (live MQTT capture):
-paho-mqtt>=2.0
+paho-mqtt>=2.0,<3

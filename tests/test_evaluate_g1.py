@@ -57,6 +57,14 @@ class TestParseStatsJsonl(unittest.TestCase):
         )
         self.assertEqual(g1.parse_stats(text), [18.0, 20.1])
 
+    def test_bad_fps_values_skipped(self):
+        text = (
+            '{"ts": 1.0, "fps": "fast"}\n'
+            '{"ts": 2.0, "fps": null}\n'
+            "stats: 19.0 fps, frames=190 bad=0 other=0\n"
+        )
+        self.assertEqual(g1.parse_stats(text), [19.0])
+
 
 if __name__ == "__main__":
     unittest.main()

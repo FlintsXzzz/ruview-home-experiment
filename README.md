@@ -18,9 +18,11 @@ pinned by digest/checksum for reproducibility.
 
 ## Status
 
-🧪 **Planned, not yet run.** No physical evidence exists yet — the log entry
-in `.arduino/experiment-log.jsonl` is marked `unverified`. First step is the
-host-only Docker demo (Step 0 in [PLAN.md](PLAN.md)).
+🧪 **Step 0 host part done; hardware pending.** Host evidence exists
+(verify.py PASS, wheel smoke PASS — see `.arduino/evidence/host/`);
+the Docker dashboard check is blocked (no container runtime on the
+host) and no physical-node evidence exists yet. Next: DIY node 1
+([docs/diy-build.md](docs/diy-build.md), tracked in issue #2).
 
 ## The experiment in one screen
 
@@ -30,7 +32,7 @@ host-only Docker demo (Step 0 in [PLAN.md](PLAN.md)).
   Home Assistant (MQTT).
 - **Gates (proposed pass criteria, not vendor claims):**
   - G1 yield: ≥15 Hz CSI/node sustained 10 min, no stalls
-  - G2 presence: empty room "present" <20% of 10 min; ≥9/10 walk-ins detected
+  - G2 presence: empty room "present" ≤20% of 10 min; ≥9/10 walk-ins detected
   - G3 breathing: MAE ≤2 brpm vs metronome-paced breathing (12 and 18/min)
 - **Control arm:** ESPectre (GPL-3.0, ESPHome-native) runs side-by-side in the
   same room during G2 — a dataset-backed motion baseline so RuView presence is
@@ -50,13 +52,16 @@ Budget tiers (recommended ~$26–40 two-board buy): [`docs/budget.md`](docs/budg
 
 ## Experiment harness (host-side, no hardware)
 
-Stdlib-only Python in `scripts/` scores the gates objectively once logs
+Core Python in `scripts/` is stdlib-only (one optional exception:
+`mqtt_to_jsonl.py` needs `paho-mqtt`, see `requirements-optional.txt`).
+It scores the gates objectively once logs
 exist; `tests/` covers the evaluator logic with synthetic fixtures
 (arithmetic proof only — never evidence about a real sensor):
 
 ```bash
-python3 -m unittest discover -s tests -v        # 23 tests, no dependencies
+python3 -m unittest discover -s tests -v        # stdlib unittest suite, no dependencies
 python3 scripts/evidence_log.py validate .arduino/experiment-log.jsonl
+python3 scripts/evaluate_g1.py --log stats.jsonl   # receiver --stats-out, 10 min sustained
 python3 scripts/evaluate_g2.py --ruview events-ruview.jsonl \
     [--espectre events-espectre.jsonl] --empty START,END --trials trials.json
 python3 scripts/evaluate_g3.py --samples samples.jsonl --segments segments.json
@@ -68,7 +73,7 @@ control-arm recording format: [`docs/espectre-control-arm.md`](docs/espectre-con
 
 ## Evidence tiers used here
 
-Every capability claim in this repo is tagged: **[measured]** real
+Capability claims in this repo are tagged where load-bearing: **[measured]** real
 hardware + artifact · **[heuristic]** DSP rule, accuracy unvalidated ·
 **[benchmark]** public dataset, author-run · **[synthetic]** simulator
 only · **[stub]** documented, not implemented. Vendor numbers are claims
@@ -96,7 +101,7 @@ verdict in one real room.
 - `.arduino/board-profile.md` — exact board/firmware/server pinning.
 - `.arduino/next-todo.md` — the single next action.
 - `.arduino/experiment-log.jsonl` — append-only evidence log (proof stages:
-  host → target → system; nothing counted without an observation).
+  host → target → system → deployment; nothing counted without an observation).
 - `.arduino/evidence/` — photos/logs per proof stage (created as steps run).
 - `scripts/` — CSI receiver (+replay, Tier-2 vitals), UDP poke, MQTT→JSONL
   capture for the control arm, G1/G2/G3 gate evaluators, evidence-log

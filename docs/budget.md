@@ -12,6 +12,10 @@ node (PLAN Step 4b), a hot spare for swap-tests (board vs environment),
 and the second mesh node later. One board saves ~$10 and costs you the
 control arm and every clean A/B swap.
 
+Topology note: Tier 1+control is a reduced 1-local-node + 1-control
+topology — distinct from PLAN.md's full 3-node mesh + separate control
+(Tier 2 below, ~$54+). Don't mix the two counts when ordering.
+
 | Qty | Item | Spec (must match) | Est. price ea | Notes |
 |-----|------|-------------------|---------------|-------|
 | 2 | ESP32-S3-DevKitC-1 | **8 MB flash** (N8R2/N8R8 listings preferred) | $9–13 | Live anchors: N16R8 DevKitC-1 $9.97 (ShillehTek) — see warning below; clones $9–13 Amazon/AliExpress |

@@ -139,5 +139,39 @@ class TestReplayMode(unittest.TestCase):
         self.assertIn("present", states)
 
 
+class TestBatch1Regressions(unittest.TestCase):
+    TH = {"g2_empty_max_present_pct": 20.0, "g2_min_hit_rate": 0.9}
+
+    def test_unknown_before_first_event_not_scored_absent(self):
+        # first event only at t=500; empty window 0-100 was never observed
+        res = g2.evaluate([(500.0, False)], (0.0, 100.0), [], self.TH)
+        self.assertIsNone(res["empty_present_pct"])
+        self.assertFalse(res["pass"])
+
+    def test_reversed_trial_is_invalid_not_hit(self):
+        ev = [(0.0, True)]
+        res = g2.evaluate(ev, (0.0, 50.0), [{"enter": 300.0, "exit": 200.0}], self.TH)
+        self.assertEqual(res["hits"], 0)
+        self.assertTrue(res["trial_results"][0].get("invalid"))
+        self.assertFalse(res["pass"])
+
+    def test_load_events_by_node_groups(self):
+        import json as _json
+        import tempfile
+        from pathlib import Path as _P
+
+        with tempfile.TemporaryDirectory() as d:
+            p = _P(d) / "ev.jsonl"
+            rows = [
+                {"ts": 1.0, "state": "present", "node_id": 1},
+                {"ts": 2.0, "state": "absent", "node_id": 2},
+                {"ts": 3.0, "state": "absent", "node_id": 1},
+            ]
+            p.write_text("\n".join(_json.dumps(r) for r in rows) + "\n")
+            by = g2.load_events_by_node(p)
+            self.assertEqual(sorted(by.keys()), [1, 2])
+            self.assertEqual(len(by[1]), 2)
+
+
 if __name__ == "__main__":
     unittest.main()

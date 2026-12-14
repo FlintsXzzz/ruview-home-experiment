@@ -19,9 +19,17 @@ import time
 PAYLOAD = b"\x00" * 64
 
 
-def poke(target_ip, port, hz, seconds):
+MAX_HZ = 1000.0
+MAX_SECONDS = 3600.0
+
+
+def poke(target_ip: str, port: int, hz: float, seconds: float) -> int:
     if hz <= 0 or seconds <= 0:
         raise ValueError("hz and seconds must be positive")
+    if hz > MAX_HZ:
+        raise ValueError(f"hz must be <= {MAX_HZ:g} (refusing UDP flood)")
+    if seconds > MAX_SECONDS:
+        raise ValueError(f"seconds must be <= {MAX_SECONDS:g}")
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sent = 0
     deadline = time.time() + seconds
@@ -36,7 +44,7 @@ def poke(target_ip, port, hz, seconds):
     return sent
 
 
-def main(argv=None):
+def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("target_ip")
     ap.add_argument("--port", type=int, default=5005)

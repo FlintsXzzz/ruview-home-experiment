@@ -39,10 +39,12 @@ FIELDS = [
 ]
 PROOF_STAGES = {"host", "target", "system", "deployment"}
 VERDICTS = {"unverified", "pass", "fail", "blocked"}
-SECRET_RE = re.compile(r"(?i)(password|passwd|api[_-]?token|secret)\s*[:=]\s*\S+")
+SECRET_RE = re.compile(
+    r"(?i)\b(password|passwd|api[_-]?token|secret|bearer)\b\s*[:=\s]\s*\S+"
+)
 
 
-def validate_entry(entry):
+def validate_entry(entry: dict) -> list[str]:
     errors = []
     for f in FIELDS:
         if f not in entry:
@@ -74,7 +76,7 @@ def append_entry(path, entry):
     return entry
 
 
-def load_log(path):
+def load_log(path) -> list[dict]:
     rows = []
     for i, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
         if not line.strip():
@@ -86,7 +88,7 @@ def load_log(path):
     return rows
 
 
-def main(argv=None):
+def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
 

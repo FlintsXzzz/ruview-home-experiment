@@ -42,7 +42,7 @@ def _from_value(v):
     return None
 
 
-def payload_to_state(payload):
+def payload_to_state(payload) -> str | None:
     if payload is None:
         return None
     s = str(payload).strip().strip('"').lower()
@@ -57,7 +57,9 @@ def payload_to_state(payload):
     if isinstance(obj, dict):
         for key in JSON_KEYS:
             if key in obj:
-                return _from_value(obj[key])
+                mapped = _from_value(obj[key])
+                if mapped is not None:
+                    return mapped
         return None
     return _from_value(obj)
 
@@ -76,11 +78,26 @@ class StateTracker:
         return {"ts": ts, "state": state, "node_id": topic}
 
 
-def main(argv=None):
+def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--host", required=True)
     ap.add_argument("--port", type=int, default=1883)
     ap.add_argument("--topic", required=True, help="MQTT topic/filter to subscribe")
+    ap.add_argument(
+        "--username-env",
+        default=None,
+        help="env var holding MQTT username (never a literal)",
+    )
+    ap.add_argument(
+        "--password-env",
+        default=None,
+        help="env var holding MQTT password (never a literal)",
+    )
+    ap.add_argument(
+        "--tls-ca",
+        default=None,
+        help="CA bundle path to enable TLS (use with --port 8883)",
+    )
     ap.add_argument("--out", default=None, help="events JSONL path (default stdout)")
     ap.add_argument(
         "--duration", type=float, default=0.0, help="seconds (0 = until Ctrl-C)"
@@ -113,6 +130,23 @@ def main(argv=None):
 
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
     client.on_message = on_message
+    if args.tls_ca:
+        client.tls_set(ca_certs=args.tls_ca)
+    if args.username_env:
+        import os
+
+        client.username_pw_set(
+            os.environ.get(args.username_env, ""),
+            os.environ.get(args.password_env, "") if args.password_env else None,
+        )
+    if not args.tls_ca and not args.username_env:
+        print(
+            "warning: plaintext/unauthenticated MQTT — forged events would "
+            "enter gate scoring. Use --tls-ca (port 8883) and/or "
+            "--username-env/--password-env on shared networks.",
+            file=sys.stderr,
+            flush=True,
+        )
     client.connect(args.host, args.port)
     client.subscribe(args.topic)
     client.loop_start()

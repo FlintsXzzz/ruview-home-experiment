@@ -141,5 +141,34 @@ class TestParseVitalsPacket(unittest.TestCase):
         self.assertIsNone(rx.parse_vitals_packet(make_vitals()[:31]))
 
 
+class TestBatch1Regressions(unittest.TestCase):
+    def test_be_magic_rejected(self):
+        be = bytearray(make_frame(iq=[(3, 4)]))
+        be[:4] = struct.pack(">I", 0xC5110001)
+        self.assertIsNone(rx.parse_frame(bytes(be)))
+
+    def test_be_vitals_rejected(self):
+        be = bytearray(make_vitals())
+        be[:4] = struct.pack(">I", 0xC5110002)
+        self.assertIsNone(rx.parse_vitals_packet(bytes(be)))
+
+    def test_feed_empty_amplitudes_no_crash(self):
+        h = rx.PresenceHeuristic(calibration_secs=1.0)
+        self.assertIsNone(h.feed([], 0.0))
+
+    def test_calibration_needs_min_samples(self):
+        h = rx.PresenceHeuristic(calibration_secs=10.0)
+        h.feed([10.0, 10.0], 0.0)
+        # far future but only 1 comparable metric sample: still calibrating
+        self.assertIsNone(h.feed([100.0, 100.0], 1000.0))
+
+    def test_length_change_skips_frame(self):
+        h = rx.PresenceHeuristic(calibration_secs=2.0)
+        for t in range(0, 3):
+            h.feed([10.0, 10.0], float(t))
+        # different length: cannot compare -> no spurious absent event
+        self.assertIsNone(h.feed([999.0, 999.0, 999.0], 3.0))
+
+
 if __name__ == "__main__":
     unittest.main()

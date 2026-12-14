@@ -43,6 +43,21 @@ class TestCheckTree(unittest.TestCase):
             (root / "README.md").write_text("[a](a.md)\n")
             self.assertEqual(cl.check(root), [])
 
+    def test_missing_root_raises(self):
+        with self.assertRaises(ValueError):
+            cl.check("/nonexistent/ruview-check-root")
+
+    def test_absolute_link_is_broken(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "README.md").write_text("[x](/etc/passwd)\n")
+            broken = cl.check(root)
+            self.assertEqual(len(broken), 1)
+
+    def test_single_quoted_title_and_img(self):
+        md = "[a](x.md 'title') <IMG SRC='y.png'>"
+        self.assertEqual(cl.find_links(md), ["x.md", "y.png"])
+
 
 if __name__ == "__main__":
     unittest.main()

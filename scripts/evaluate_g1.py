@@ -35,13 +35,17 @@ def parse_stats(text):
             except ValueError:
                 continue
             if isinstance(obj, dict) and "fps" in obj:
-                values.append(float(obj["fps"]))
+                try:
+                    if not isinstance(obj["fps"], bool):
+                        values.append(float(obj["fps"]))
+                except (TypeError, ValueError):
+                    pass
                 continue
         values.extend(float(m) for m in STATS_RE.findall(line))
     return values
 
 
-def evaluate(fps_values, thresholds, min_windows=6):
+def evaluate(fps_values, thresholds, min_windows=60):
     limit = thresholds["g1_min_hz"]
     if not fps_values:
         return {
@@ -63,20 +67,25 @@ def evaluate(fps_values, thresholds, min_windows=6):
     return result
 
 
-def load_thresholds(config_path):
-    defaults = {"g1_min_hz": 15}
-    if config_path and Path(config_path).exists():
-        defaults.update(json.loads(Path(config_path).read_text(encoding="utf-8")))
-    return defaults
+def load_thresholds(config_path=None):
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from evaluate_g2 import load_thresholds as _shared
+
+    return _shared(config_path, {"g1_min_hz": 15})
 
 
-def main(argv=None):
+def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument(
         "--log", required=True, help="receiver stderr/log file with stats lines"
     )
     ap.add_argument("--config", default="config/gates.json")
-    ap.add_argument("--min-windows", type=int, default=6)
+    ap.add_argument(
+        "--min-windows",
+        type=int,
+        default=60,
+        help="stats windows required (10 s cadence: 60 = 10 min sustained)",
+    )
     ap.add_argument("--out", default=None)
     args = ap.parse_args(argv)
 
@@ -89,7 +98,7 @@ def main(argv=None):
     if args.out:
         Path(args.out).write_text(text + "\n", encoding="utf-8")
     print(text)
-    return 0
+    return 0 if report["pass"] else 1
 
 
 if __name__ == "__main__":

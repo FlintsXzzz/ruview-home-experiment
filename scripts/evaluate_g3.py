@@ -18,21 +18,32 @@ import json
 import sys
 from pathlib import Path
 
-from evaluate_g2 import parse_ts
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from evaluate_g2 import parse_ts  # noqa: E402
 
 
 def load_samples(path):
+    """Accepts {"ts", "bpm"} and receiver-vitals {"ts", "breathing_bpm"}."""
     samples = []
-    for line in Path(path).read_text(encoding="utf-8").splitlines():
-        if line.strip():
+    for i, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
             obj = json.loads(line)
-            samples.append((parse_ts(obj["ts"]), float(obj["bpm"])))
+            bpm = obj["bpm"] if "bpm" in obj else obj["breathing_bpm"]
+            if isinstance(bpm, bool):
+                raise ValueError("bpm is bool")
+            samples.append((parse_ts(obj["ts"]), float(bpm)))
+        except (ValueError, KeyError, TypeError) as exc:
+            raise ValueError(f"line {i}: malformed sample ({exc})") from exc
     samples.sort(key=lambda s: s[0])
     return samples
 
 
 def evaluate(samples, segments, thresholds):
     limit = thresholds["g3_max_mae_bpm"]
+    min_samples = thresholds.get("g3_min_samples", 3)
     seg_results = []
     all_pass = True
     for seg in segments:
@@ -44,7 +55,7 @@ def evaluate(samples, segments, thresholds):
         vals = [bpm for ts, bpm in samples if start <= ts <= end]
         if vals:
             mae = sum(abs(v - target) for v in vals) / len(vals)
-            seg_pass = mae <= limit
+            seg_pass = len(vals) >= min_samples and mae <= limit
         else:
             mae, seg_pass = None, False
         all_pass = all_pass and seg_pass
@@ -61,19 +72,19 @@ def evaluate(samples, segments, thresholds):
     return {
         "gate": "G3",
         "max_mae_bpm": limit,
+        "min_samples": min_samples,
         "segments": seg_results,
-        "pass": bool(all_pass),
+        "pass": bool(segments) and all_pass,
     }
 
 
-def load_thresholds(config_path):
-    defaults = {"g3_max_mae_bpm": 2.0}
-    if config_path and Path(config_path).exists():
-        defaults.update(json.loads(Path(config_path).read_text(encoding="utf-8")))
-    return defaults
+def load_thresholds(config_path=None):
+    from evaluate_g2 import load_thresholds as _shared
+
+    return _shared(config_path, {"g3_max_mae_bpm": 2.0, "g3_min_samples": 3})
 
 
-def main(argv=None):
+def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--samples", required=True)
     ap.add_argument("--segments", required=True)
@@ -90,7 +101,7 @@ def main(argv=None):
     if args.out:
         Path(args.out).write_text(text + "\n", encoding="utf-8")
     print(text)
-    return 0
+    return 0 if report["pass"] else 1
 
 
 if __name__ == "__main__":

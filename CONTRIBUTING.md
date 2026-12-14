@@ -9,14 +9,16 @@ make test        # stdlib unittest suite (synthetic fixtures only)
 make validate    # evidence-log schema + secret-pattern validation
 ```
 
-No third-party dependencies: everything is Python 3.10+ stdlib.
+No third-party dependencies for core tooling: Python 3.10+ stdlib only.
+(Sole exception: `scripts/mqtt_to_jsonl.py` needs `paho-mqtt` — see
+`requirements-optional.txt`; never import it from core scripts.)
 Tests use synthetic fixtures — they prove evaluator arithmetic, never
 sensor behavior. Never commit synthetic output as evidence.
 
 ## Evidence rules
 
 - Every physical claim needs an artifact in `.arduino/evidence/` with a
-  proof stage (`host` < `target` < `system`) — see PLAN.md.
+  proof stage (`host` < `target` < `system` < `deployment`) — see PLAN.md.
 - Append to `.arduino/experiment-log.jsonl` via
   `scripts/evidence_log.py add` (it validates schema + secrets).
 - Tag capability claims with the evidence tiers from README
