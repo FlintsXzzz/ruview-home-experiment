@@ -39,6 +39,7 @@ room scenario. A stage never upgrades the one below it.
 | 3× ESP32-S3-DevKitC-1 | 8 MB flash (docs also spec 8 MB PSRAM) | Compact S3-Zero/SuperMini boards overheat with modem-sleep off + DSP. Avoid N16R8 variants for now (open `sendto ENOMEM` issue #1764). |
 | 3× USB-C data cables + 1× USB power adapter | — | Data cables, not charge-only, or flashing fails silently. |
 | Existing router/AP + laptop/Pi | 2.4 GHz, not 802.11b-only rates | 802.11b DSSS/CCK replies carry no CSI. |
+| *Optional* 4th board: ESP32-S3-DevKitC-1 | same as above | ESPectre control-arm node (Step 4b); keeps the RuView mesh unchanged; ~$10 |
 
 Optional 4th node as a spare (one-change-at-a-time debugging is easier with a
 known-good spare). **Do not buy ESP32-C6 for v1** — C6 firmware has open
@@ -144,6 +145,33 @@ pose skeleton, sleep stages, person count. Their repo status: HR heuristic
 **Perturbation test (5 min, worth it):** with G2 passed, run a fan and a
 microwave nearby — docs warn heuristics false-positive on both. Note what fires.
 
+## Step 4b — ESPectre control arm (run alongside G2)
+
+Purpose: judge RuView presence **head-to-head** against a dataset-backed
+baseline, not in isolation. [ESPectre](https://github.com/francescopace/espectre)
+(GPL-3.0, ~10k★) is an ESP32 CSI motion sensor with ESPHome/MQTT/Matter support
+and published datasets/weights/CI. It detects **motion** — by its own docs it
+cannot identify people, count them, or prove a room empty — so compare
+motion-event timelines, not occupancy claims.
+
+Setup: flash the optional 4th ESP32-S3 with ESPectre's ESPHome firmware
+following its repo docs; place it in the same room (edge/corner, waves crossing
+the room center). NTP-sync the aggregator host so both systems' timestamps align.
+Record ESPectre's event log to `.arduino/evidence/system/espectre-g2-<date>.log`.
+
+Protocol — mirror G2 exactly, changing one system at a time:
+1. Empty room 10 min: log ESPectre motion events vs RuView "present" %.
+2. Walk in/out ×10: log both timelines with aligned timestamps.
+3. Fan/microwave perturbation (same 5 min as G2): note what each system fires on.
+
+Interpretation:
+- ESPectre clean + RuView noisy → RuView presence heuristics fail *in this room*
+  (the #2522/#1440 failure mode made visible by a control).
+- Both noisy → your RF environment is hostile (fans, multipath, AP rate config);
+  fix the environment before judging either system.
+- Both clean → presence/motion is genuinely working; RuView's value-add must
+  then be proven at G3 (breathing), not assumed.
+
 ## Step 5 — Home Assistant (only after G1–G3)
 
 MQTT broker (:1883) + sensing-server HA-DISCO publishing. Expect **15 announced
@@ -156,6 +184,9 @@ Matter is not runnable today — don't spend weekend hours on either.
 
 - **G1+G2 pass** → keep as a DIY presence sensor; extend to room 2, re-run G2
   per room (calibration is per-environment).
+- **ESPectre control clean, RuView G2 fails** → your presence answer is ESPectre
+  (motion); add Bermuda/mmWave if you need true occupancy. RuView stays for
+  vitals/pose research only.
 - **G1 fails after 2 bounded iterations** → stop. Document pps logs; the
   firmware path is the problem, not your room. Pivot: Espressif `esp-csi` for
   raw capture experiments.

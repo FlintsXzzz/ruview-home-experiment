@@ -16,3 +16,6 @@
 - Ports: HTTP 3000 (loopback), WS 3001, UDP CSI 5005 (allowlist), MQTT 1883.
 - Invariants: ~20 Hz CSI/channel per node expected; 0 pps = stop-and-diagnose
   (overlay/AP-rate traps), never flash all nodes blind.
+- Control arm (optional): +1× ESP32-S3-DevKitC-1 running ESPectre
+  (francescopace/espectre, GPL-3.0) via ESPHome for the Step 4b comparison;
+  same room, NTP-synced timestamps.

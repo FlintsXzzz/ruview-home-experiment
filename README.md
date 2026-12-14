@@ -25,6 +25,9 @@ host-only Docker demo (Step 0 in [PLAN.md](PLAN.md)).
   - G1 yield: ≥15 Hz CSI/node sustained 10 min, no stalls
   - G2 presence: empty room "present" <20% of 10 min; ≥9/10 walk-ins detected
   - G3 breathing: MAE ≤2 brpm vs metronome-paced breathing (12 and 18/min)
+- **Control arm:** ESPectre (GPL-3.0, ESPHome-native) runs side-by-side in the
+  same room during G2 — a dataset-backed motion baseline so RuView presence is
+  judged head-to-head, not absolutely (see PLAN.md Step 4b).
 - **Non-goals:** pose, heart-rate accuracy, sleep staging/apnea, person
   counting, Matter — the upstream repo's own docs label these experimental,
   first-cut, or stubbed (live pose model: 3.0% PCK@20, `confidence=0` runtime).
