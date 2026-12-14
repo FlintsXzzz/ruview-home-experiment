@@ -39,6 +39,7 @@ one ESP32-S3 node + your existing 2.4 GHz router → ADR-018 CSI over UDP →
 `scripts/csi_receiver.py` presence events → `scripts/evaluate_g2.py` gate
 scoring. Router prep (separate 2.4 GHz SSID, fixed channel 1/6/11, g/n
 mode), flashing, poke/calibrate/walk-test steps, and troubleshooting.
+Budget tiers (recommended ~$26–40 two-board buy): [`docs/budget.md`](docs/budget.md).
 
 ## Experiment harness (host-side, no hardware)
 
