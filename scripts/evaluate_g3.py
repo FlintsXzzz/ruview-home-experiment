@@ -43,7 +43,7 @@ def load_samples(path):
 
 def evaluate(samples, segments, thresholds):
     limit = thresholds["g3_max_mae_bpm"]
-    min_samples = thresholds.get("g3_min_samples", 3)
+    min_samples = thresholds.get("g3_min_samples", 60)
     seg_results = []
     all_pass = True
     for seg in segments:
@@ -81,7 +81,7 @@ def evaluate(samples, segments, thresholds):
 def load_thresholds(config_path=None):
     from evaluate_g2 import load_thresholds as _shared
 
-    return _shared(config_path, {"g3_max_mae_bpm": 2.0, "g3_min_samples": 3})
+    return _shared(config_path, {"g3_max_mae_bpm": 2.0, "g3_min_samples": 60})
 
 
 def main(argv=None) -> int:
@@ -92,11 +92,15 @@ def main(argv=None) -> int:
     ap.add_argument("--out", default=None)
     args = ap.parse_args(argv)
 
-    report = evaluate(
-        load_samples(args.samples),
-        json.loads(Path(args.segments).read_text(encoding="utf-8")),
-        load_thresholds(args.config),
-    )
+    try:
+        report = evaluate(
+            load_samples(args.samples),
+            json.loads(Path(args.segments).read_text(encoding="utf-8")),
+            load_thresholds(args.config),
+        )
+    except (OSError, ValueError, KeyError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     text = json.dumps(report, indent=2)
     if args.out:
         Path(args.out).write_text(text + "\n", encoding="utf-8")

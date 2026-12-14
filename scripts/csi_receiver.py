@@ -121,11 +121,13 @@ class PresenceHeuristic:
         self.calibration_secs = float(calibration_secs)
         self.k = float(k)
         self._prev = None
+        self._prev_seq = None
         self._cal_start = None
         self._metrics = []
         self._calibrated = False
         self._threshold = None
         self._state = None
+        self.calibration_info = None
 
     def _finalize_calibration(self):
         vals = self._metrics or [0.0]
@@ -135,15 +137,31 @@ class PresenceHeuristic:
         # std==0 (perfectly still room): any increase over baseline counts.
         self._threshold = mean + self.k * std
         self._calibrated = True
+        self.calibration_info = {
+            "n_samples": len(vals),
+            "mean": round(mean, 6),
+            "std": round(std, 6),
+            "threshold": round(self._threshold, 6),
+            "k": self.k,
+        }
 
     MIN_CALIBRATION_SAMPLES = 5
 
-    def feed(self, amplitudes, ts):
+    def feed(self, amplitudes, ts, seq=None):
         """Feed one frame's amplitudes. Returns an event dict on state
         change (or first post-calibration determination), else None.
-        Empty or length-changing frames are skipped (no determination)."""
+        Empty, length-changing, or seq-discontinuous frames are skipped
+        (no determination) — a reboot/loss gap must not become motion."""
         if not amplitudes:
             return None
+        if seq is not None and self._prev_seq is not None:
+            expected = (self._prev_seq + 1) & 0xFFFFFFFF
+            if seq != expected:
+                self._prev = list(amplitudes)
+                self._prev_seq = seq
+                return None
+        if seq is not None:
+            self._prev_seq = seq
         if self._prev is not None and len(amplitudes) != len(self._prev):
             self._prev = list(amplitudes)
             return None
@@ -198,7 +216,7 @@ def replay_events(rows, calibration_secs=60.0):
     for row in rows:
         nid = row.get("node_id", 0)
         h = heuristics.setdefault(nid, PresenceHeuristic(calibration_secs))
-        ev = h.feed(row["amplitudes"], _epoch(row["ts"]))
+        ev = h.feed(row["amplitudes"], _epoch(row["ts"]), seq=row.get("seq"))
         if ev is not None:
             events.append({"ts": ev["ts"], "state": ev["state"], "node_id": nid})
     return events
@@ -218,10 +236,14 @@ def serve(
     sock.bind((bind, port))
     sock.settimeout(1.0)
     heuristics = {}
+    _cal_printed = set()
+    node_sources = {}
+    ip_nodes = {}
     networks = [ipaddress.ip_network(c) for c in allow_sources]
     frames = bad = other = blocked = 0
     window_start = time.time()
     window_frames = 0
+    node_window_frames = {}
     started = time.time()
     print(
         f"listening on {bind}:{port} (calibration {calibration_secs:.0f}s per node)",
@@ -242,6 +264,33 @@ def serve(
             try:
                 data, addr = sock.recvfrom(65536)
             except socket.timeout:
+                # Zero-frame windows still emit stats: silence must be
+                # visible as 0 fps, not as a missing line (gate G1 gap check).
+                now = time.time()
+                if now - window_start >= 10.0:
+                    print(
+                        f"stats: 0.0 fps, frames={frames} bad={bad} other={other}",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+                    if stats_out is not None:
+                        stats_out.write(
+                            json.dumps(
+                                {
+                                    "ts": round(now, 3),
+                                    "fps": 0.0,
+                                    "frames": frames,
+                                    "bad": bad,
+                                    "other": other,
+                                    "nodes": {},
+                                }
+                            )
+                            + "\n"
+                        )
+                        stats_out.flush()
+                    window_start = now
+                    window_frames = 0
+                    node_window_frames = {}
                 continue
             if networks and not any(
                 ipaddress.ip_address(addr[0]) in n for n in networks
@@ -263,11 +312,41 @@ def serve(
                 continue
             frames += 1
             window_frames += 1
+            node_window_frames[frame["node_id"]] = (
+                node_window_frames.get(frame["node_id"], 0) + 1
+            )
+            _ips = node_sources.setdefault(frame["node_id"], set())
+            if addr[0] not in _ips:
+                if _ips:
+                    print(
+                        f"warning: node {frame['node_id']} arrived from multiple "
+                        f"source IPs {sorted(_ips | {addr[0]})} — duplicate node_id?",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+                _ips.add(addr[0])
+            _nodes = ip_nodes.setdefault(addr[0], set())
+            if frame["node_id"] not in _nodes:
+                if _nodes:
+                    print(
+                        f"warning: source {addr[0]} sends multiple node_ids "
+                        f"{sorted(_nodes | {frame['node_id']}, key=str)}",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+                _nodes.add(frame["node_id"])
             now = time.time()
             h = heuristics.setdefault(
                 frame["node_id"], PresenceHeuristic(calibration_secs)
             )
-            event = h.feed(frame["amplitudes"], now)
+            event = h.feed(frame["amplitudes"], now, seq=frame["seq"])
+            if h.calibration_info is not None and frame["node_id"] not in _cal_printed:
+                _cal_printed.add(frame["node_id"])
+                print(
+                    f"calibration node {frame['node_id']}: {h.calibration_info}",
+                    file=sys.stderr,
+                    flush=True,
+                )
             if event is not None:
                 event = {
                     "ts": round(event["ts"], 3),
@@ -297,6 +376,12 @@ def serve(
                                 "frames": frames,
                                 "bad": bad,
                                 "other": other,
+                                "nodes": {
+                                    str(nid): round(
+                                        c / max(now - window_start, 0.001), 2
+                                    )
+                                    for nid, c in sorted(node_window_frames.items())
+                                },
                             }
                         )
                         + "\n"
@@ -304,6 +389,7 @@ def serve(
                     stats_out.flush()
                 window_start = now
                 window_frames = 0
+                node_window_frames = {}
     except KeyboardInterrupt:
         pass
     finally:
@@ -354,11 +440,15 @@ def main(argv=None) -> int:
     )
     args = ap.parse_args(argv)
     if args.replay:
-        rows = [
-            json.loads(l)
-            for l in Path(args.replay).read_text(encoding="utf-8").splitlines()
-            if l.strip()
-        ]
+        try:
+            rows = [
+                json.loads(l)
+                for l in Path(args.replay).read_text(encoding="utf-8").splitlines()
+                if l.strip()
+            ]
+        except (OSError, ValueError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
         events = replay_events(rows, args.calibration_secs)
         dest = open(args.out, "w", encoding="utf-8") if args.out else sys.stdout
         for e in events:

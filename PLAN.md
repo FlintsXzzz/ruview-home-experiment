@@ -133,7 +133,7 @@ Record raw numbers regardless of pass/fail.
 | Gate | Test | Pass criterion (proposed) | Known failure mode it probes |
 |---|---|---|---|
 | **G1 yield** | All nodes, 10 min steady | ≥15 Hz sustained, no stalls/ENOMEM | #1941/#1764/#1499-class firmware faults |
-| **G2 presence** | (a) Empty room 10 min; (b) walk in/out ×10 | (a) "present" ≤20% of the time; (b) ≥9/10 detected, log latency each time | #2522 (99.6% present empty), #1440 (chance-level AUC) |
+| **G2 presence** | (a) Empty room 10 min; (b) walk in/out ×10 | (a) "present" ≤20% of the time; (b) ≥9/10 detected (sustained ≥2 s ON in first 10 s), log latency each time; + 5-min stationary diagnostic trial (reported, not gated — heuristic is motion-based) | #2522 (99.6% present empty), #1440 (chance-level AUC) |
 | **G3 breathing** | 1 still occupant, paced breathing (metronome app) 12/min then 18/min, 3 min each | MAE ≤2 brpm vs paced rate | Expect ~1.4–2.6 brpm from literature; single occupant + calibration quality gate required |
 | G4 fall heuristic (optional, safe proxies only) | Sudden sit-down on couch / weighted-box drop, ×5 | Alert recorded or not; note latency | Threshold pipeline exists [heuristic]; accuracy unvalidated. **No real falls, ever.** |
 

@@ -169,6 +169,22 @@ class TestBatch1Regressions(unittest.TestCase):
         # different length: cannot compare -> no spurious absent event
         self.assertIsNone(h.feed([999.0, 999.0, 999.0], 3.0))
 
+    def test_seq_jump_skips_frame(self):
+        h = rx.PresenceHeuristic(calibration_secs=2.0)
+        for t in range(0, 3):
+            h.feed([10.0, 10.0], float(t), seq=t)
+        # seq discontinuity (reboot/loss): no determination from this frame
+        self.assertIsNone(h.feed([90.0, 90.0], 3.0, seq=500))
+
+    def test_calibration_info_recorded(self):
+        h = rx.PresenceHeuristic(calibration_secs=2.0)
+        for t in range(0, 9):
+            h.feed([10.0, 10.0], float(t))
+        info = h.calibration_info
+        self.assertIsNotNone(info)
+        self.assertGreaterEqual(info["n_samples"], 5)
+        self.assertIn("threshold", info)
+
 
 if __name__ == "__main__":
     unittest.main()

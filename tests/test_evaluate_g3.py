@@ -11,7 +11,7 @@ import evaluate_g3 as g3
 
 class TestSegmentMae(unittest.TestCase):
     def test_perfect_paced_breathing(self):
-        samples = [(float(t), 12.0) for t in range(0, 60, 5)]
+        samples = [(float(t), 12.0) for t in range(0, 61)]
         res = g3.evaluate(
             samples,
             segments=[{"start": 0.0, "end": 60.0, "target_bpm": 12.0}],
@@ -21,7 +21,7 @@ class TestSegmentMae(unittest.TestCase):
         self.assertTrue(res["pass"])
 
     def test_drifting_breathing_fails(self):
-        samples = [(float(t), 20.0) for t in range(0, 60, 5)]
+        samples = [(float(t), 20.0) for t in range(0, 61)]
         res = g3.evaluate(
             samples,
             segments=[{"start": 0.0, "end": 60.0, "target_bpm": 12.0}],
@@ -58,7 +58,7 @@ class TestSegmentMae(unittest.TestCase):
         res = g3.evaluate(
             samples,
             segments=[{"start": 5.0, "end": 25.0, "target_bpm": 12.0}],
-            thresholds={"g3_max_mae_bpm": 2.0},
+            thresholds={"g3_max_mae_bpm": 2.0, "g3_min_samples": 3},
         )
         self.assertEqual(res["segments"][0]["n"], 3)
         self.assertTrue(res["pass"])

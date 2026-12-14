@@ -65,6 +65,25 @@ class TestParseStatsJsonl(unittest.TestCase):
         )
         self.assertEqual(g1.parse_stats(text), [19.0])
 
+    def test_gap_in_timestamps_fails(self):
+        th = {"g1_min_hz": 15}
+        stamps = [1000.0 + 10 * i for i in range(30)] + [
+            2000.0 + 10 * i for i in range(30)
+        ]
+        res = g1.evaluate([20.0] * 60, th, min_windows=60, timestamps=stamps)
+        self.assertFalse(res["pass"])
+
+    def test_cli_missing_log_returns_2(self):
+        import contextlib
+        import io
+
+        with (
+            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            rc = g1.main(["--log", "/nonexistent/stats.log"])
+        self.assertEqual(rc, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

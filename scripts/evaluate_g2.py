@@ -128,38 +128,128 @@ def detection_latency(events, enter_ts, search_end):
     return None
 
 
-def evaluate(events, empty_window, trials, thresholds, perturb_window=None) -> dict:
+def filter_min_duration(events, min_s):
+    """Drop state segments shorter than min_s (flicker/hysteresis
+    normalization, e.g. ESPHome delayed_off dwell). The final segment
+    is open-ended and always kept. Adjacent equal states coalesce."""
+    if min_s <= 0 or len(events) < 2:
+        return list(events)
+    kept = []
+    for i, (ts, on) in enumerate(events):
+        if i + 1 < len(events) and (events[i + 1][0] - ts) < min_s:
+            continue
+        kept.append((ts, on))
+    out = []
+    for ts, on in kept:
+        if out and out[-1][1] == on:
+            continue
+        out.append((ts, on))
+    return out
+
+
+def wilson_ci95(hits, total):
+    if not total:
+        return (None, None)
+    z = 1.959964
+    p = hits / total
+    denom = 1 + z * z / total
+    center = (p + z * z / (2 * total)) / denom
+    margin = z * ((p * (1 - p) / total + z * z / (4 * total * total)) ** 0.5) / denom
+    return (max(0.0, round(center - margin, 3)), min(1.0, round(center + margin, 3)))
+
+
+def evaluate(
+    events, empty_window, trials, thresholds, perturb_window=None, min_duration_s=0.0
+) -> dict:
+    if min_duration_s:
+        events = filter_min_duration(events, float(min_duration_s))
     start, end = empty_window
     # Coverage: time before the first event is UNKNOWN, not observed-absent.
     covered = bool(events) and events[0][0] <= start
     pct = fraction_on(events, start, end) if covered else None
+    hit_min_on = thresholds.get("g2_hit_min_on_s", 2.0)
+    hit_window = thresholds.get("g2_hit_window_s", 10.0)
     results = []
+    walk_results = []
     for tr in trials:
+        kind = tr.get("kind", "walk")
         enter = parse_ts(tr["enter"])
         exit_ = parse_ts(tr["exit"])
         if exit_ <= enter:
+            r = {
+                "enter": enter,
+                "exit": exit_,
+                "kind": kind,
+                "detected": False,
+                "latency_s": None,
+                "invalid": True,
+            }
+            results.append(r)
+            if kind != "stationary":
+                walk_results.append(r)
+            continue
+        if kind == "stationary":
+            # Diagnostic: % present while seated still. The amplitude-delta
+            # heuristic is a motion detector, so expect low here — reported,
+            # not gated (see oracle risk 3 / PLAN G2).
+            stat_pct = (
+                round(fraction_on(events, enter, exit_), 2)
+                if events and events[0][0] <= enter
+                else None
+            )
             results.append(
                 {
                     "enter": enter,
                     "exit": exit_,
-                    "detected": False,
+                    "kind": kind,
+                    "detected": None,
                     "latency_s": None,
-                    "invalid": True,
+                    "present_pct": stat_pct,
                 }
             )
             continue
         lat = detection_latency(events, enter, exit_)
-        results.append(
-            {
-                "enter": enter,
-                "exit": exit_,
-                "detected": lat is not None,
-                "latency_s": lat,
-            }
-        )
-    hits = sum(1 for r in results if r["detected"])
-    total = len(results)
+        detected = False
+        if lat is not None:
+            # Sustained-hit rule: >= hit_min_on seconds ON within the first
+            # hit_window seconds after enter. A one-frame blip is not a hit.
+            w_end = min(exit_, enter + hit_window)
+            on_s = (
+                fraction_on(events, enter, w_end) / 100.0 * (w_end - enter)
+                if w_end > enter
+                else 0.0
+            )
+            detected = on_s >= hit_min_on
+        r = {
+            "enter": enter,
+            "exit": exit_,
+            "kind": kind,
+            "detected": detected,
+            "latency_s": lat,
+        }
+        results.append(r)
+        walk_results.append(r)
+    hits = sum(1 for r in walk_results if r["detected"])
+    total = len(walk_results)
     hit_rate = (hits / total) if total else 0.0
+    latencies = sorted(
+        r["latency_s"]
+        for r in walk_results
+        if r["detected"] and r["latency_s"] is not None
+    )
+    if latencies:
+        median_lat = (
+            latencies[len(latencies) // 2]
+            if len(latencies) % 2
+            else round(
+                (latencies[len(latencies) // 2 - 1] + latencies[len(latencies) // 2])
+                / 2,
+                3,
+            )
+        )
+        p90_lat = latencies[max(0, int(0.9 * len(latencies) + 0.999) - 1)]
+    else:
+        median_lat = p90_lat = None
     passed = (
         bool(total)
         and pct is not None
@@ -177,6 +267,10 @@ def evaluate(events, empty_window, trials, thresholds, perturb_window=None) -> d
         "trials_total": total,
         "hits": hits,
         "hit_rate": round(hit_rate, 3),
+        "hit_rate_ci95": list(wilson_ci95(hits, total)),
+        "median_latency_s": median_lat,
+        "p90_latency_s": p90_lat,
+        "min_duration_applied": float(min_duration_s or 0.0),
         "trial_results": results,
         "pass": passed,
     }
@@ -233,20 +327,31 @@ def load_thresholds(config_path=None, defaults=None) -> dict:
 
 
 def evaluate_source(
-    path, empty_window, trials, thresholds, perturb_window=None
+    path, empty_window, trials, thresholds, perturb_window=None, min_duration_s=0.0
 ) -> dict:
     """Evaluate one events file. Single-node files return the flat
     evaluate() result; multi-node files return per-node results with
-    pass = all nodes pass (timelines are never merged)."""
+    pass = all nodes pass (timelines are never merged). quorum_pass
+    (>= half of nodes pass) is reported beside it for diagnosis."""
     by_node = load_events_by_node(path)
     if len(by_node) <= 1:
         ev = next(iter(by_node.values())) if by_node else []
-        return evaluate(ev, empty_window, trials, thresholds, perturb_window)
+        return evaluate(
+            ev, empty_window, trials, thresholds, perturb_window, min_duration_s
+        )
     nodes = {
-        str(k): evaluate(v, empty_window, trials, thresholds, perturb_window)
+        str(k): evaluate(
+            v, empty_window, trials, thresholds, perturb_window, min_duration_s
+        )
         for k, v in sorted(by_node.items(), key=lambda kv: str(kv[0]))
     }
-    return {"nodes": nodes, "pass": all(r["pass"] for r in nodes.values())}
+    passes = sum(1 for r in nodes.values() if r["pass"])
+    return {
+        "nodes": nodes,
+        "pass": passes == len(nodes),
+        "quorum_pass": passes * 2 >= len(nodes),
+        "nodes_passing": passes,
+    }
 
 
 def main(argv=None) -> int:
@@ -262,19 +367,35 @@ def main(argv=None) -> int:
         help="START,END perturbation window (fan/microwave test), "
         "reported as perturb_present_pct (diagnostic, not gated)",
     )
+    ap.add_argument(
+        "--min-duration",
+        type=float,
+        default=None,
+        help="drop state segments shorter than this many seconds before "
+        "scoring (flicker/dwell normalization; default from config, else 0)",
+    )
     ap.add_argument("--trials", required=True, help="trials JSON file")
     ap.add_argument("--config", default="config/gates.json")
     ap.add_argument("--out", default=None)
     args = ap.parse_args(argv)
 
     thresholds = load_thresholds(args.config)
-    start_s, end_s = args.empty.split(",", 1)
-    empty_window = (parse_ts(start_s), parse_ts(end_s))
-    trials = json.loads(Path(args.trials).read_text(encoding="utf-8"))
-    perturb_window = None
-    if args.perturb:
-        p_s, p_e = args.perturb.split(",", 1)
-        perturb_window = (parse_ts(p_s), parse_ts(p_e))
+    min_duration_s = (
+        args.min_duration
+        if args.min_duration is not None
+        else thresholds.get("g2_min_duration_s", 0.0)
+    )
+    try:
+        start_s, end_s = args.empty.split(",", 1)
+        empty_window = (parse_ts(start_s), parse_ts(end_s))
+        trials = json.loads(Path(args.trials).read_text(encoding="utf-8"))
+        perturb_window = None
+        if args.perturb:
+            p_s, p_e = args.perturb.split(",", 1)
+            perturb_window = (parse_ts(p_s), parse_ts(p_e))
+    except (ValueError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
 
     report = {
         "gate": "G2",
@@ -282,13 +403,28 @@ def main(argv=None) -> int:
             k: thresholds[k] for k in ("g2_empty_max_present_pct", "g2_min_hit_rate")
         },
     }
-    report["ruview"] = evaluate_source(
-        args.ruview, empty_window, trials, thresholds, perturb_window
-    )
-    if args.espectre:
-        report["espectre_control"] = evaluate_source(
-            args.espectre, empty_window, trials, thresholds, perturb_window
+    try:
+        report["ruview"] = evaluate_source(
+            args.ruview,
+            empty_window,
+            trials,
+            thresholds,
+            perturb_window,
+            min_duration_s,
         )
+        if args.espectre:
+            report["espectre_control"] = evaluate_source(
+                args.espectre,
+                empty_window,
+                trials,
+                thresholds,
+                perturb_window,
+                min_duration_s,
+            )
+    except (ValueError, OSError, KeyError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    if args.espectre:
         if (
             "nodes" not in report["ruview"]
             and "nodes" not in report["espectre_control"]

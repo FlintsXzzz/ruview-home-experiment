@@ -2,10 +2,10 @@
 
 [![tests](https://github.com/FlintsXzzz/ruview-home-experiment/actions/workflows/tests.yml/badge.svg)](https://github.com/FlintsXzzz/ruview-home-experiment/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)]()
-[![Status: Step 0 done, hardware pending](https://img.shields.io/badge/status-Step%200%20done%2C%20hardware%20pending-orange.svg)]()
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)
+[![Status: Step 0 done, hardware pending](https://img.shields.io/badge/status-Step%200%20done%2C%20hardware%20pending-orange.svg)](#status)
 
-<img src="assets/social-preview.svg" alt="RuView Home Experiment — DIY ESP32 WiFi spatial sensing" width="100%">
+<img src="assets/social-preview.svg" alt="RuView Home Experiment — DIY ESP32 WiFi spatial sensing" width="720">
 
 Does [RuView](https://github.com/ruvnet/RuView) WiFi-CSI sensing actually work
 in a real home room? This repo is the experiment: BOM, flashing/calibration
@@ -19,7 +19,7 @@ pinned by digest/checksum for reproducibility.
 ## Status
 
 🧪 **Step 0 host part done; hardware pending.** Host evidence exists
-(verify.py PASS, wheel smoke PASS — see `.arduino/evidence/host/`);
+(verify.py PASS, wheel smoke PASS — see [.arduino/evidence/host/](.arduino/evidence/host/));
 the Docker dashboard check is blocked (no container runtime on the
 host) and no physical-node evidence exists yet. Next: DIY node 1
 ([docs/diy-build.md](docs/diy-build.md), tracked in issue #2).
@@ -34,12 +34,17 @@ host) and no physical-node evidence exists yet. Next: DIY node 1
   - G1 yield: ≥15 Hz CSI/node sustained 10 min, no stalls
   - G2 presence: empty room "present" ≤20% of 10 min; ≥9/10 walk-ins detected
   - G3 breathing: MAE ≤2 brpm vs metronome-paced breathing (12 and 18/min)
+- **Spend path:** 1 node (~$10) → pass G1/G2 → scale to the full rig (~$54).
+  Recommended buy: 2 boards ~$26–40 ([docs/budget.md](docs/budget.md)).
 - **Control arm:** ESPectre (GPL-3.0, ESPHome-native) runs side-by-side in the
   same room during G2 — a dataset-backed motion baseline so RuView presence is
   judged head-to-head, not absolutely (see PLAN.md Step 4b).
 - **Non-goals:** pose, heart-rate accuracy, sleep staging/apnea, person
   counting, Matter — the upstream repo's own docs label these experimental,
   first-cut, or stubbed (live pose model: 3.0% PCK@20, `confidence=0` runtime).
+
+> **Privacy first:** CSI senses through walls — household opt-in and
+> local-only processing are project rules. See [docs/privacy.md](docs/privacy.md).
 
 ## DIY ESP32 build (start here)
 
@@ -53,7 +58,7 @@ Budget tiers (recommended ~$26–40 two-board buy): [`docs/budget.md`](docs/budg
 ## Experiment harness (host-side, no hardware)
 
 Core Python in `scripts/` is stdlib-only (one optional exception:
-`mqtt_to_jsonl.py` needs `paho-mqtt`, see `requirements-optional.txt`).
+`mqtt_to_jsonl.py` needs `paho-mqtt`, see `requirements.txt`).
 It scores the gates objectively once logs
 exist; `tests/` covers the evaluator logic with synthetic fixtures
 (arithmetic proof only — never evidence about a real sensor):
@@ -70,6 +75,9 @@ python3 scripts/evaluate_g3.py --samples samples.jsonl --segments segments.json
 Thresholds live in `config/gates.json`. Pivot guidance per failed gate:
 [`docs/alternatives-pivot-runbook.md`](docs/alternatives-pivot-runbook.md);
 control-arm recording format: [`docs/espectre-control-arm.md`](docs/espectre-control-arm.md).
+
+<details>
+<summary>Evidence tiers &amp; research background (click to expand)</summary>
 
 ## Evidence tiers used here
 
@@ -92,17 +100,31 @@ presence at chance under controls (#1440), a presence head that never outputs
 **safe to experiment, unsafe to rely on.** This repo exists to test that
 verdict in one real room.
 
+</details>
+
+## Documentation
+
+| Doc | Read when |
+|---|---|
+| [DIY build](docs/diy-build.md) | Building/flashing your first node |
+| [Architecture](docs/architecture.md) | Understanding data flow & failure modes |
+| [Landscape](docs/landscape.md) | Choosing between RuView and alternatives |
+| [Privacy](docs/privacy.md) | Before running sensors in your home |
+| [Learning path](docs/learning-path.md) | Learning CSI from the ground up |
+| [FAQ](docs/faq.md) | Something doesn't work (0 fps, Docker, flicker) |
+| [ESPectre control arm](docs/espectre-control-arm.md) | Running the Step 4b head-to-head |
+| [Pivot runbook](docs/alternatives-pivot-runbook.md) | A gate failed — what next |
+| [Budget](docs/budget.md) | Ordering parts (recommended ~$26–40 buy) |
+
 ## Layout
 
 - `PLAN.md` — the full weekend protocol: buy list, one-node-first flashing,
   calibration, G1–G4 measurements, Home Assistant step, decision tree
   (including when to pivot to mmWave presence/vitals sensors).
-- `.arduino/goal.md` — target, success criteria, non-goals, stop conditions.
-- `.arduino/board-profile.md` — exact board/firmware/server pinning.
-- `.arduino/next-todo.md` — the single next action.
-- `.arduino/experiment-log.jsonl` — append-only evidence log (proof stages:
-  host → target → system → deployment; nothing counted without an observation).
-- `.arduino/evidence/` — photos/logs per proof stage (created as steps run).
+- `.arduino/` — maintainer loop state: goal/criteria, board profile, the
+  single next action (`next-todo.md` — read first), append-only evidence
+  log (proof stages host → target → system → deployment; nothing counted
+  without an observation) and evidence artifacts per stage.
 - `scripts/` — CSI receiver (+replay, Tier-2 vitals), UDP poke, MQTT→JSONL
   capture for the control arm, G1/G2/G3 gate evaluators, evidence-log
   validator, markdown link checker, synthetic smoke demo (`make smoke`).

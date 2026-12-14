@@ -50,7 +50,13 @@ def run_smoke():
     # so coverage is complete (pre-first-event time is unknown, by design).
     rows = [{"ts": float(t), "node_id": 1, "amplitudes": [10.0] * 4} for t in range(12)]
     rows += [
-        {"ts": float(t), "node_id": 1, "amplitudes": [40.0, 0.0, 40.0, 0.0]}
+        {
+            "ts": float(t),
+            "node_id": 1,
+            "amplitudes": [40.0, 0.0, 40.0, 0.0]
+            if t % 2 == 0
+            else [0.0, 40.0, 0.0, 40.0],
+        }
         for t in range(12, 21)
     ]
     events = csi_receiver.replay_events(rows, calibration_secs=10.0)
@@ -63,7 +69,7 @@ def run_smoke():
     )
 
     # G3: synthetic perfectly-paced 12 BPM samples.
-    samples = [(100.0 + 10 * i, 12.0) for i in range(7)]
+    samples = [(100.0 + i, 12.0) for i in range(61)]
     g3 = evaluate_g3.evaluate(
         samples, [{"start": 100.0, "end": 160.0, "target_bpm": 12.0}], th
     )

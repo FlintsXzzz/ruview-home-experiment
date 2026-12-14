@@ -51,7 +51,11 @@ def main(argv=None) -> int:
     ap.add_argument("--hz", type=float, default=50.0)
     ap.add_argument("--seconds", type=float, default=60.0)
     args = ap.parse_args(argv)
-    sent = poke(args.target_ip, args.port, args.hz, args.seconds)
+    try:
+        sent = poke(args.target_ip, args.port, args.hz, args.seconds)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     print(
         f"sent {sent} UDP datagrams to {args.target_ip}:{args.port} "
         f"at ~{args.hz:g} Hz for {args.seconds:g}s"

@@ -4,5 +4,8 @@
   "g2_empty_max_present_pct": 20.0,
   "g2_min_hit_rate": 0.9,
   "g3_max_mae_bpm": 2.0,
-  "g3_min_samples": 3
+  "g3_min_samples": 60,
+  "g2_hit_min_on_s": 2.0,
+  "g2_hit_window_s": 10.0,
+  "g2_min_duration_s": 0.0
 }

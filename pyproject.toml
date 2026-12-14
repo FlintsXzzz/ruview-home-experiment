@@ -1,6 +1,6 @@
 [project]
 name = "ruview-home-experiment"
-version = "0.1.0"
+version = "0.1.2"
 description = "DIY ESP32 WiFi-CSI spatial sensing on a home router: receiver, gate evaluators, evidence loop"
 readme = "README.md"
 license = { text = "MIT" }

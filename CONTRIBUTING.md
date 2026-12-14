@@ -11,7 +11,7 @@ make validate    # evidence-log schema + secret-pattern validation
 
 No third-party dependencies for core tooling: Python 3.10+ stdlib only.
 (Sole exception: `scripts/mqtt_to_jsonl.py` needs `paho-mqtt` — see
-`requirements-optional.txt`; never import it from core scripts.)
+`requirements.txt`; never import it from core scripts.)
 Tests use synthetic fixtures — they prove evaluator arithmetic, never
 sensor behavior. Never commit synthetic output as evidence.
 
@@ -35,3 +35,12 @@ sensor behavior. Never commit synthetic output as evidence.
 - Python: stdlib only, argparse CLIs with `--help`, docstrings with usage.
 - Markdown: short lines, tables over prose, cite upstream URLs + dates.
 - Commits: imperative subject, body explains *why* (what gate/risk it moves).
+
+## Releasing
+
+1. Bump `version` in `pyproject.toml` **and** `CITATION.cff` to the same
+   version; add a CHANGELOG entry for it under Unreleased → move to its
+   own dated section.
+2. `make check` green locally.
+3. Tag `vX.Y.Z` (CI `tag-version` job asserts tag == pyproject version)
+   and publish GitHub Release notes from the changelog section.

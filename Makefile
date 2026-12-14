@@ -10,7 +10,7 @@ validate:
 smoke:
 	python3 scripts/smoke.py
 
-check: test validate
+check: test validate smoke
 
 help:
 	@echo "make test      - unittest suite (synthetic fixtures)"

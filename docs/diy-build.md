@@ -98,7 +98,9 @@ python3 scripts/evaluate_g2.py --ruview events.jsonl \
 Empty-room window = your empty 10 min; trials = walk in/out timestamps.
 Pass = false-present ≤20% and ≥90% walk-ins detected (config/gates.json).
 `--perturb START,END` (evaluate_g2.py) additionally scores your fan/microwave
-window as a diagnostic percentage — not gated, but recorded.
+window as a diagnostic percentage — not gated, but recorded. Write
+enter/exit trials beforehand with `scripts/marker.py` on the aggregator
+clock and cite its sha256 in your evidence entry.
 
 ## Scale out (optional, after 1 node passes G1/G2)
 

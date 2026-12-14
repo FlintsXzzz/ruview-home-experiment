@@ -173,5 +173,62 @@ class TestBatch1Regressions(unittest.TestCase):
             self.assertEqual(len(by[1]), 2)
 
 
+class TestBatch2Regressions(unittest.TestCase):
+    TH = {"g2_empty_max_present_pct": 20.0, "g2_min_hit_rate": 0.9}
+
+    def test_single_frame_blip_is_not_a_hit(self):
+        # present for only 0.5 s inside the trial -> flicker, not a hit
+        ev = [(0.0, False), (205.0, True), (205.5, False)]
+        res = g2.evaluate(ev, (0.0, 100.0), [{"enter": 200.0, "exit": 300.0}], self.TH)
+        self.assertEqual(res["hits"], 0)
+
+    def test_sustained_on_is_a_hit(self):
+        ev = [(0.0, False), (205.0, True), (290.0, False)]
+        res = g2.evaluate(ev, (0.0, 100.0), [{"enter": 200.0, "exit": 300.0}], self.TH)
+        self.assertEqual(res["hits"], 1)
+        self.assertIn("median_latency_s", res)
+
+    def test_wilson_ci_reported(self):
+        ev = [(0.0, False), (205.0, True), (290.0, False)]
+        res = g2.evaluate(ev, (0.0, 100.0), [{"enter": 200.0, "exit": 300.0}], self.TH)
+        lo, hi = res["hit_rate_ci95"]
+        self.assertLess(lo, 1.0)
+        self.assertLessEqual(hi, 1.0)
+
+    def test_stationary_trial_reported_not_gated(self):
+        ev = [(0.0, False), (10.0, True), (50.0, False)]
+        trials = [
+            {"enter": 100.0, "exit": 200.0},
+            {"enter": 0.0, "exit": 100.0, "kind": "stationary"},
+        ]
+        res = g2.evaluate(ev, (0.0, 5.0), trials, self.TH)
+        stat = [r for r in res["trial_results"] if r.get("kind") == "stationary"][0]
+        self.assertEqual(stat["present_pct"], 40.0)
+        self.assertEqual(res["trials_total"], 1)  # stationary excluded from hit rate
+
+    def test_min_duration_filter_drops_flicker(self):
+        ev = [(0.0, False), (205.0, True), (205.5, False)]
+        res = g2.evaluate(
+            ev,
+            (0.0, 100.0),
+            [{"enter": 200.0, "exit": 300.0}],
+            self.TH,
+            min_duration_s=2.0,
+        )
+        self.assertEqual(res["hits"], 0)
+        self.assertEqual(res["min_duration_applied"], 2.0)
+
+    def test_cli_bad_empty_window_returns_2(self):
+        import contextlib
+        import io
+
+        with (
+            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            rc = g2.main(["--ruview", "x.jsonl", "--empty", "0", "--trials", "t.json"])
+        self.assertEqual(rc, 2)
+
+
 if __name__ == "__main__":
     unittest.main()

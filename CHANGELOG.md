@@ -5,6 +5,36 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.1.2] — 2026-12-14
+
+### Fixed (swarm batches 1–2: correctness, security, docs)
+- No false PASS paths: BE-magic frames rejected (were garbage-parsed),
+  G3 empty/min-sample segments fail closed, G2 unknown-time coverage
+  and reversed trials invalid, multi-node scored per node (quorum
+  reported beside all-pass), sustained-hit rule (≥2 s ON in first 10 s)
+  + Wilson CI + median/p90 latency, evaluator exit codes reflect verdict.
+- Receiver: seq-discontinuity skip, calibration minimum samples +
+  recorded calibration stats, per-node fps + zero-frame stats windows,
+  `--allow-source` CIDR allowlist, duplicate node-id/IP warnings.
+- Stationary-presence diagnostic trial (reported, not gated) — the
+  heuristic is a motion detector; G2 pass now reads accordingly.
+- Ground-truth marker script (`scripts/marker.py`, sha256-cited trials),
+  min-duration flicker/dwell normalization for control comparisons.
+- Security: ESPHome API encryption + OTA password secrets, MQTT
+  env credentials/TLS option, gitignore for presence outputs, CI
+  SHA-pinning + `contents: read` + Python 3.10–3.12 matrix + tag/version
+  guard, poke rate caps, broader secret scan.
+- Docs/presentation: documentation index, spend-path reconciliation,
+  evidence tiers applied, stale-status fixes, ≤20% operator alignment.
+
+## [0.1.1] — 2026-12-14
+
+### Added
+- MQTT→JSONL capture for the ESPectre control arm, markdown link
+  checker in CI, `make smoke` synthetic pipeline demo, episodes
+  summarizer, receiver Tier-2 vitals stream + `--stats-out` JSONL,
+  ESPHome templates verified against live docs.
+
 ## [0.1.0] — 2026-12-14
 
 First public release: the complete host-side experiment system, ready for

@@ -34,7 +34,7 @@ Gate G2 is scored by `scripts/evaluate_g2.py`, which consumes JSONL events:
 - RuView: export presence state changes from the sensing server/MQTT entities.
 - ESPectre: capture its ESPHome/MQTT motion state with
   `scripts/mqtt_to_jsonl.py` (needs `pip install paho-mqtt`, see
-  `requirements-optional.txt`):
+  `requirements.txt`):
   `python3 scripts/mqtt_to_jsonl.py --host <HA_HOST> --topic "esphome/<node>/sensor/motion/state" --out events-espectre.jsonl`
   — dedupes state changes and emits the same JSONL shape. Verify the
   exact topic from your ESPHome config/HA entity first.
@@ -51,6 +51,9 @@ python3 scripts/evaluate_g2.py \
 ```
 
 Empty-room window (`--empty START,END`) = the same 10 min for both systems.
+Pass `--min-duration 2` to both evaluations to normalize dwell/flicker
+semantics (ESPHome delayed_off vs frame-level flips) before comparing;
+the applied value is recorded in the result JSON.
 
 ## Interpretation (from PLAN.md Step 4b)
 
