@@ -50,6 +50,42 @@ class TestValidateEntry(unittest.TestCase):
         errs = el.validate_entry(entry(action="started with password=hunter2"))
         self.assertTrue(any("secret" in err.lower() for err in errs))
 
+    def test_secret_shapes_are_error(self):
+        # Fixtures are assembled from fragments so the source file never
+        # contains a token-shaped literal (secret scanners flag those).
+        shapes = {
+            "openai_key": "sk-" + "proj-" + "abcdefghijklmnop",
+            "github_classic": "ghp_" + "abcdefghijklmnopqrst",
+            "github_fine_grained": "github" + "_pat_" + "abcdefghijklmnopqrst",
+            "aws_key": "AKIA" + "ABCDEFGHIJKLMNOP",
+            "aws_session": "ASIA" + "ABCDEFGHIJKLMNOP",
+            "slack": "xoxb-" + "1234567890-abcdefgh",
+            "jwt": "eyJ" + "header" + "." + "payload" + "." + "signature",
+            "pem": "-----BEGIN " + "RSA PRIVATE KEY-----",
+            "url_userinfo": "https" + "://user" + ":hunter2@" + "example.com",
+            "token_assignment": "token" + ": abc123",
+            "api_key_assignment": "api_key" + "=abc123",
+            "authorization_assignment": "authorization" + ": Basic abc123",
+        }
+        for name, value in shapes.items():
+            with self.subTest(shape=name):
+                errs = el.validate_entry(entry(observed=value))
+                self.assertTrue(any("secret" in err.lower() for err in errs), name)
+
+    def test_benign_text_is_not_secret(self):
+        benign = [
+            "token bucket rate limiter",
+            "rotation of secrets scheduled",
+            "sk-learn classifier",
+            "eyJ is not a jwt",
+            "-----BEGIN CERTIFICATE-----",
+            "https://example.com/path@v1",
+            "see https://github.com/FlintsXzzz for details",
+        ]
+        for value in benign:
+            with self.subTest(text=value):
+                self.assertEqual(el.validate_entry(entry(observed=value)), [])
+
 
 class TestAppendAndLoad(unittest.TestCase):
     def test_append_then_load_roundtrip(self):

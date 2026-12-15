@@ -39,9 +39,31 @@ FIELDS = [
 ]
 PROOF_STAGES = {"host", "target", "system", "deployment"}
 VERDICTS = {"unverified", "pass", "fail", "blocked"}
+# Keyword-bearing assignments. The original heuristic is kept (it also
+# catches `bearer <value>`); token/api_key/authorization are only flagged
+# when assigned with an explicit `:` or `=`, so prose such as "token
+# bucket" stays clean.
 SECRET_RE = re.compile(
     r"(?i)\b(password|passwd|api[_-]?token|secret|bearer)\b\s*[:=\s]\s*\S+"
 )
+SECRET_ASSIGN_RE = re.compile(r"(?i)\b(token|api[_-]?key|authorization)\b\s*[:=]\s*\S+")
+
+# Key-shaped credentials, mirroring opsd's src/lib/redact.mjs shapes.
+SECRET_SHAPE_RES = [
+    re.compile(r"\bsk-[A-Za-z0-9_-]{16,}"),  # OpenAI/Anthropic-style keys
+    re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}"),  # GitHub classic tokens
+    re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}"),  # GitHub fine-grained
+    re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}"),  # AWS access key ids
+    re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}"),  # Slack tokens
+    re.compile(  # JWTs: three base64url segments, header starts with eyJ
+        r"\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}"
+    ),
+    re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),  # PEM private keys
+    re.compile(  # credentials embedded in a URL: scheme://user:pass@host
+        r"\b[a-z][a-z0-9+.-]*://[^\s/@:]+:[^\s/@]+@", re.IGNORECASE
+    ),
+]
+SECRET_RES = [SECRET_RE, SECRET_ASSIGN_RE, *SECRET_SHAPE_RES]
 
 
 def validate_entry(entry: dict) -> list[str]:
@@ -58,7 +80,7 @@ def validate_entry(entry: dict) -> list[str]:
     if verdict is not None and verdict not in VERDICTS:
         errors.append(f"bad verdict: {verdict!r} (expected one of {sorted(VERDICTS)})")
     for k, v in entry.items():
-        if isinstance(v, str) and SECRET_RE.search(v):
+        if isinstance(v, str) and any(rex.search(v) for rex in SECRET_RES):
             errors.append(
                 f"possible secret in field {k!r} — remove credentials from the log"
             )
