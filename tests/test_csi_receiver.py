@@ -7,9 +7,12 @@ Frame layout per upstream firmware README (ADR-018):
   20: I/Q signed-byte pairs (n_ant * n_sub * 2 bytes)
 """
 
+import io
 import struct
 import sys
+import tempfile
 import unittest
+from contextlib import redirect_stderr
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -139,6 +142,22 @@ class TestParseVitalsPacket(unittest.TestCase):
 
     def test_truncated_rejected(self):
         self.assertIsNone(rx.parse_vitals_packet(make_vitals()[:31]))
+
+
+class TestReplayMode(unittest.TestCase):
+    def test_replay_empty_rows_returns_no_events(self):
+        # An empty JSONL export must replay to zero events, not crash.
+        self.assertEqual(rx.replay_events([], calibration_secs=10.0), [])
+
+    def test_replay_malformed_jsonl_exits_2_without_output(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "bad.jsonl"
+            p.write_text("not json\n", encoding="utf-8")
+            err = io.StringIO()
+            with redirect_stderr(err):
+                rc = rx.main(["--replay", str(p), "--calibration-secs", "10"])
+            self.assertEqual(rc, 2)
+            self.assertIn("error:", err.getvalue())
 
 
 class TestBatch1Regressions(unittest.TestCase):

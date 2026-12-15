@@ -103,6 +103,25 @@ class TestAppendAndLoad(unittest.TestCase):
             with self.assertRaises(ValueError):
                 el.append_entry(p, entry(proof_stage="nope"))
 
+    def test_validate_does_not_enforce_ts_order(self):
+        """Documented gap: the log has no integrity mechanism.
+
+        load_log preserves file order and validate_entry only checks the
+        schema / verdict / proof_stage / secret rules, so an out-of-order or
+        hand-edited entry still validates. Pinned so adding an integrity
+        check becomes a deliberate, visible change.
+        """
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "log.jsonl"
+            el.append_entry(p, entry(ts="2026-12-15T00:00:00Z"))
+            el.append_entry(p, entry(ts="2026-12-14T00:00:00Z", verdict="fail"))
+            rows = el.load_log(p)
+            self.assertEqual(
+                [r["ts"] for r in rows],
+                ["2026-12-15T00:00:00Z", "2026-12-14T00:00:00Z"],
+            )
+            self.assertEqual([e for r in rows for e in el.validate_entry(r)], [])
+
     def test_load_log_reports_bad_line_number(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "log.jsonl"
