@@ -12,6 +12,8 @@ Payload handling (state changes only, duplicates suppressed per topic):
   off/absent/clear/away/empty/false/0       -> "absent"
   JSON objects: keys state/status/presence/occupied/value are unwrapped
   (string/number/bool values mapped the same way). Unknown -> ignored.
+  node_id is the raw MQTT topic: untrusted text, never treat it as a path
+  or a command.
 
 Requires paho-mqtt (optional dependency, not stdlib):
   pip install paho-mqtt
