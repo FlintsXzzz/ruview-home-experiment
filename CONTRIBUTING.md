@@ -2,6 +2,15 @@
 
 Small repo, strict evidence culture. The rules that keep it trustworthy:
 
+## Pull requests
+
+`main` is PR-only: open a pull request instead of pushing directly.
+
+- The solo maintainer may self-merge their own PRs with 0 approvals.
+- Direct pushes are reserved for documented exceptions (none currently).
+- Loop/harness passes: open one PR per batch rather than committing
+  results straight to `main`.
+
 ## Run the checks (must pass before any PR)
 
 ```bash
