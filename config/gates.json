@@ -7,5 +7,7 @@
   "g3_min_samples": 60,
   "g2_hit_min_on_s": 2.0,
   "g2_hit_window_s": 10.0,
-  "g2_min_duration_s": 0.0
+  "g2_min_duration_s": 0.0,
+  "g2_fuse_min_nodes": 2,
+  "baseline_drift_max_pct": 25.0
 }
