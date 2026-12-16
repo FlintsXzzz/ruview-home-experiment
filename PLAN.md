@@ -144,6 +144,24 @@ pose skeleton, sleep stages, person count. Their repo status: HR heuristic
 **Perturbation test (5 min, worth it):** with G2 passed, run a fan and a
 microwave nearby — docs warn heuristics false-positive on both. Note what fires.
 
+**Pre-register the protocol before you capture.** The evaluators score the
+windows you hand them, so the windows must exist before the data does:
+
+```bash
+python3 scripts/segments.py --targets 12,18 --secs 180 --start now \
+    --out segments.json --cues        # G3 schedule + operator cues
+python3 scripts/trials.py --protocol walk10 --start now --out trials.json
+python3 scripts/trials.py --perturb-out perturb.json --start now
+```
+
+With two or more boards, fuse before scoring —
+`scripts/fuse.py --policy n-of-m --min-nodes 2 --report --empty A,B --trials trials.json`
+— and keep the per-node rows in the same report: a fused pass next to every
+single node failing is an aggregation artifact, not a sensor result. Capture an
+empty-room baseline per room (`scripts/baseline.py capture`) and re-compare
+before trusting a run against an older baseline; drift means G2's empty-room
+percentage is no longer comparable across days.
+
 ## Step 4b — ESPectre control arm (run alongside G2)
 
 Purpose: judge RuView presence **head-to-head** against a dataset-backed
