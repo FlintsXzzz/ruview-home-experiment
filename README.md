@@ -72,6 +72,28 @@ python3 scripts/evaluate_g2.py --ruview events-ruview.jsonl \
 python3 scripts/evaluate_g3.py --samples samples.jsonl --segments segments.json
 ```
 
+Measurement inputs are **pre-registered before capture** — hand-picked
+windows after seeing the data are how gates get gamed:
+
+```bash
+python3 scripts/segments.py --targets 12,18 --secs 180 --start now \
+    --out segments.json --cues          # G3 breathing schedule + operator cues
+python3 scripts/trials.py --protocol walk10 --start now --out trials.json
+python3 scripts/trials.py --perturb-out perturb.json --start now  # fan/microwave
+python3 scripts/fuse.py --events events-all.jsonl --policy n-of-m \
+    --min-nodes 2 --report --empty START,END --trials trials.json
+python3 scripts/baseline.py capture --frames dump.jsonl --empty START,END \
+    --room living-room --out base.json   # then: compare base.json base2.json
+python3 scripts/rssi_compare.py --frames dump.jsonl --empty START,END \
+    --trials trials.json                 # RSSI vs CSI on identical rows
+python3 scripts/scope.py --replay dump.jsonl   # loopback-only signal scope
+```
+
+Every one of these is a host-side tool over recorded data: they make a run
+reproducible and its claims falsifiable, and none of them changes what a
+gate means. The scope is a diagnostic oscilloscope — *"not body tracking"*
+is printed on the page, because a moving graph is not evidence.
+
 Thresholds live in `config/gates.json`. Pivot guidance per failed gate:
 [`docs/alternatives-pivot-runbook.md`](docs/alternatives-pivot-runbook.md);
 control-arm recording format: [`docs/espectre-control-arm.md`](docs/espectre-control-arm.md).
@@ -100,6 +122,13 @@ presence at chance under controls (#1440), a presence head that never outputs
 **safe to experiment, unsafe to rely on.** This repo exists to test that
 verdict in one real room.
 
+Two 2026 peer-reviewed surveys back that verdict at literature scale: a
+*Computer Communications* survey finds only a limited fraction of CSI papers
+are potentially reproducible, and an *IEEE COMST* survey attributes
+cross-room failures to domain shift. Standards status (802.11bf-2025,
+802.11bi-2026) and why "spatial mapping" is out of scope by physics:
+[docs/research/wifi-sensing-spatial-mapping-2026-12-15.md](docs/research/wifi-sensing-spatial-mapping-2026-12-15.md).
+
 </details>
 
 ## Documentation
@@ -113,8 +142,11 @@ verdict in one real room.
 | [Learning path](docs/learning-path.md) | Learning CSI from the ground up |
 | [FAQ](docs/faq.md) | Something doesn't work (0 fps, Docker, flicker) |
 | [ESPectre control arm](docs/espectre-control-arm.md) | Running the Step 4b head-to-head |
+| [Signal scope](docs/scope.md) | Watching CSI traces during calibration (diagnostic, not evidence) |
+| [RavenScope + CSI](docs/integrations/ravenscope-csi.md) | Live radar UI fed by ESP32 CSI instead of laptop RSSI |
 | [Pivot runbook](docs/alternatives-pivot-runbook.md) | A gate failed — what next |
 | [Budget](docs/budget.md) | Ordering parts (recommended ~$26–40 buy) |
+| [WiFi sensing research](docs/research/wifi-sensing-spatial-mapping-2026-12-15.md) | Judging a sensing/mapping claim, or why mapping is out of scope |
 
 ## Layout
 
@@ -126,8 +158,12 @@ verdict in one real room.
   log (proof stages host → target → system → deployment; nothing counted
   without an observation) and evidence artifacts per stage.
 - `scripts/` — CSI receiver (+replay, Tier-2 vitals), UDP poke, MQTT→JSONL
-  capture for the control arm, G1/G2/G3 gate evaluators, evidence-log
-  validator, markdown link checker, synthetic smoke demo (`make smoke`).
+  capture for the control arm, G1/G2/G3 gate evaluators, pre-registration
+  helpers (`segments.py` for G3 pacing, `trials.py` for walk10/stationary/
+  perturb windows), multi-node fusion (`fuse.py`), empty-room baseline drift
+  (`baseline.py`), RSSI-vs-CSI A/B (`rssi_compare.py`), replay signal scope
+  (`scope.py`), evidence-log validator, markdown link checker, synthetic
+  smoke demo (`make smoke`).
 - `config/gates.json` — gate thresholds (PLAN.md criteria, machine-readable).
 - `tests/` — stdlib unittest suite over synthetic fixtures.
 - `docs/` — DIY build guide; architecture; landscape matrix; privacy;

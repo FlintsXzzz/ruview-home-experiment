@@ -31,12 +31,24 @@ real hardware + artifact · **[heuristic]** DSP rule, accuracy unvalidated ·
 2. **Retail WiFi sensing failed commercially** (Linksys Aware dead 2024,
    Plume Sense winding down 2026) while ISP-bundled motion thrives —
    value must be proven locally, which is the point of the gates.
-3. **Local + opt-in is the trust differentiator.** 802.11bf (Sep 2025)
+3. **Local + opt-in is the trust differentiator.** 802.11bf-2025 (Sep 2025)
    standardized measurement exchange but rejected privacy protections in
-   drafting; carrier terms disclose motion data under legal process.
-   This project is local-only by construction — see docs/privacy.md.
+   drafting; the follow-up 802.11bi-2026 (Oct 2026) encrypts only the join
+   exchange, leaving room-describing beamforming feedback on-air; carrier
+   terms disclose motion data under legal process. This project is
+   local-only by construction — see docs/privacy.md.
 4. **Stars ≠ evidence.** Weight datasets, tests and reproductions above
    popularity in this niche (multiple 100k★-class claims here are
    [benchmark]/[stub], while 9.9k★ ESPectre ships datasets and CI).
 5. **Vendor accuracy = claim until measured.** Hence evidence tiers on
    every capability statement in this repo, and no medical/safety use.
+
+## Update 2026-12-15: standards, surveys, and the mapping ceiling
+
+[`research/wifi-sensing-spatial-mapping-2026-12-15.md`](research/wifi-sensing-spatial-mapping-2026-12-15.md)
+adds what this matrix does not cover: 802.11bf-2025 / 802.11bi-2026 status
+(sensing standardized; the privacy patch fixes identity, not the room leak),
+the two 2026 surveys that back "unsafe to rely on" at literature scale, a
+decomposition of "spatial mapping" into presence ▸ 2D localization ▸ pose ▸
+3D reconstruction, and the bandwidth argument (20 MHz → 7.5 m range
+resolution) for why room mapping is out of scope by physics. No gate changes.

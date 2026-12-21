@@ -204,18 +204,20 @@ def _epoch(v):
     return parse_ts(v)
 
 
-def replay_events(rows, calibration_secs=60.0):
+def replay_events(rows, calibration_secs=60.0, k=3.0):
     """Run recorded amplitudes through the presence heuristic (no UDP).
 
     Rows: {"ts": epoch|ISO, "node_id": int, "amplitudes": [float, ...]} —
     e.g. exported from CSIKit captures or a previous receiver run's debug
     dump. Returns G2-compatible events. Learning-path Stage 2 tie-in.
+    `k` is the threshold multiplier (mean + k*std), defaulting to the
+    heuristic's own 3.0.
     """
     heuristics = {}
     events = []
     for row in rows:
         nid = row.get("node_id", 0)
-        h = heuristics.setdefault(nid, PresenceHeuristic(calibration_secs))
+        h = heuristics.setdefault(nid, PresenceHeuristic(calibration_secs, k=k))
         ev = h.feed(row["amplitudes"], _epoch(row["ts"]), seq=row.get("seq"))
         if ev is not None:
             events.append({"ts": ev["ts"], "state": ev["state"], "node_id": nid})

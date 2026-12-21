@@ -5,6 +5,62 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added (frontend: ESP32/CSI input for RavenScope)
+- `integrations/ravenscope/csi_udp.py`: a RavenScope capture backend that
+  decodes ADR-018 CSI datagrams off UDP:5005, converts amplitudes to dB so
+  the RSSI-tuned DSP sees a comparable residual scale, and exposes one link
+  per node (`--csi-granularity node`) or per subcarrier. Sets
+  `sectors = False` because subcarrier/node order carries no bearing.
+- `integrations/ravenscope/apply.py`: idempotent installer that copies the
+  backend into a RavenScope checkout and applies three anchored patches
+  (`capture/__init__.py`, `cli.py`, `engine.py`) — exits 3 instead of
+  guessing when the anchors are absent.
+- `scripts/scope.py --follow PATH`: tail a JSONL that is still being written
+  (joins at EOF, holds back partial lines, drops malformed rows, reopens on
+  truncation), so the live graph reads the same file the backend records
+  instead of competing for the UDP socket.
+- `scripts/fake_csi_node.py`: synthetic ADR-018 talker (empty / walk / 20 s
+  cycle) so the whole chain runs with no hardware. `[synthetic]`.
+- `tests/test_ravenscope_csi_backend.py` (21 tests) + follow-mode tests in
+  `tests/test_scope.py`. Suite: 184 tests.
+- `docs/integrations/ravenscope-csi.md`: why the firmware needs **no**
+  modification (config is NVS via `provision.py`), the DevKitC overlay that
+  otherwise collapses CSI yield to 0 pps, the `csi-udp-poke.py` G1 remedy,
+  and what amplitude cannot give (range 7.5 m at 20 MHz, no bearing, no
+  breathing/HR/pose).
+
+### Added (measurement rigor — implementable set from the 24-video WiFi-sensing corpus)
+- Pre-registration instead of post-hoc windows: `scripts/segments.py`
+  (G3 metronome plan + validator + operator cue schedule) and
+  `scripts/trials.py` (canonical walk10/stationary/perturb protocols, with
+  a validator). Both are written before capture; the evaluators are
+  unchanged.
+- `scripts/fuse.py`: multi-node fusion (`any` / `n-of-m` / `majority`, last
+  known state carried forward, voting nodes only), `--report` scores each
+  node plus the fused stream through `evaluate_g2.evaluate` — the upstream
+  demos that worked used two or more boards.
+- `scripts/baseline.py`: empty-room baseline as a first-class object
+  (`mean + k*std` over the same amplitude-delta metric the receiver learns)
+  plus a drift gate (`baseline_drift_max_pct`, exit 1 when drifted), because
+  a baseline is only valid for its room and node count.
+- `scripts/rssi_compare.py`: RSSI-vs-CSI A/B on identical rows — both arms
+  share calibration/threshold/state code, so only feature granularity
+  differs. Tests the "RSSI is coarser" claim, nothing else.
+- `scripts/scope.py`: replay-only diagnostic signal scope (stdlib HTTP,
+  loopback by default, zero external assets) that prints
+  "not body tracking" on the page — a moving graph is not evidence.
+- `csi_receiver.replay_events` takes `k`, so replay and the RSSI arm can
+  share one heuristic path instead of monkeypatching the class.
+- `config/gates.json`: `g2_fuse_min_nodes` (2) and `baseline_drift_max_pct`
+  (25.0).
+- Docs: harness section + layout in README, `docs/scope.md`, architecture
+  tool list. 67 new tests (159 total), all synthetic.
+
+### Explicitly not implemented (and why)
+- Pose, identity/biometrics, weapon detection, rubble search, clinical
+  vitals, consumer-router vision: denied by the repo's own evidence tiers
+  and unreproduced upstream. mmWave and SAR remain pivot paths, not code.
+
 ## [0.1.2] — 2026-12-14
 
 ### Fixed (swarm batches 1–2: correctness, security, docs)
