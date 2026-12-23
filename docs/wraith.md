@@ -1,0 +1,113 @@
+# Wraith - no-hardware WiFi sensing
+
+Wraith is the no-hardware lane of this repo: it senses with the WiFi your
+laptop already has, and it never pretends the radio can do more than it can.
+
+- **RSSI tier - live everywhere.** Presence, motion energy, activity level,
+  coarse left/center/right sector and an anomaly alarm, straight from the
+  laptop's WiFi adapter (Windows Native Wifi, Linux `nmcli`/`iw`, macOS
+  `airport`/`wdutil`/`system_profiler`, or a universal ping-jitter proxy).
+- **CSI tier - only with genuine CSI.** When real Channel State Information
+  arrives (from a supported laptop NIC, a recorded dataset, or another host on
+  the LAN), Wraith runs a DensePose/RuView-inspired DSP layer: phase
+  sanitization, conjugate ratio, subcarrier selection, spectrum, breathing-band
+  estimate and Doppler profile. Without CSI the tier stays locked in the UI.
+
+Zero runtime dependencies. Python 3.10+.
+
+## Run
+
+```bash
+python3 -m wraith                    # live from this laptop's WiFi
+python3 -m wraith --simulate         # no radio: physics simulator
+python3 -m wraith --doctor           # what this machine can sense
+python3 -m wraith --headless --json  # one JSON object per tick
+```
+
+Dashboard: <http://localhost:8731>. Everything is local-only.
+
+## Where CSI can come from with no extra hardware
+
+CSI is a per-subcarrier view of the channel. Most laptop WiFi cards do not
+expose it, and Windows/macOS drivers essentially never do. Honest options:
+
+| Source | Hardware | Notes |
+|---|---|---|
+| Laptop NIC + [Nexmon CSI](https://github.com/seemoo-lab/nexmon_csi) | Broadcom chips (e.g. bcm43455c0 on a Raspberry Pi, bcm4339, bcm4358, bcm4366c0) | Linux/monitor mode; "no extra hardware" only if your machine has one of those chips |
+| Intel 5300 CSI Tool / PicoScenes | Specific older Intel/Atheros NICs | Research drivers, Linux |
+| Recorded CSI dataset or a file | none | `--csi-file PATH` replays what real hardware once recorded |
+| Another host on the LAN | whatever it has | `--csi-udp PORT` accepts JSON CSI rows |
+
+If your laptop cannot expose CSI, use the RSSI tier - it is the honest
+capability of commodity WiFi.
+
+## CSI row contract
+
+JSONL, one object per line (the schema `scripts/scope.py` and
+`scripts/csi_receiver.py` already speak):
+
+```json
+{"ts": 1712345678.0, "node_id": 1, "amplitudes": [12.0, 13.5],
+ "phases": [0.1, -0.2], "rssi": -57, "seq": 42}
+```
+
+`amplitudes` is required (>= 2 values). `phases`, `rssi`, `node_id`, `seq` are
+optional and never invented when missing.
+
+## What the CSI layer does
+
+1. **Phase sanitization** - unwrap, remove the linear slope across subcarriers
+   (sampling-frequency / packet-detection delay) and the median offset (CFO).
+2. **Conjugate ratio** - `H1 * conj(H2)` when two antennas exist: phases
+   subtract, cancelling shared radio-chain error.
+3. **Hampel despike** - median/MAD outlier rejection.
+4. **Subcarrier selection** - rank by motion/static variance ratio and keep the
+   top-K most motion-sensitive subcarriers.
+5. **Spectrum** - Goertzel power over a frequency grid; aggregate across
+   subcarriers for a Doppler profile (a relative cue, not m/s).
+6. **Band energies** - breathing 0.1-0.5 Hz, motion 0.5-4 Hz, both bounded by
+   Nyquist.
+7. **Breathing estimate** - breathing-band spectral peak with a peak-share
+   confidence, suppressed while the body moves. Heuristic, not a medical
+   measurement.
+
+### What CSI here cannot do
+
+One antenna has no bearing; range resolution is `c/2B` (7.5 m at 20 MHz).
+Pose/skeleton, heart rate, identity, person counting and through-wall imaging
+stay **locked** - the UI says so instead of drawing a fake body. Breathing is
+near the noise floor and only reported with a confidence.
+
+The `--csi-demo` source is **synthetic**: it proves the plumbing and the
+graph, never the physics, and the UI badges it.
+
+## The rest of the toolkit
+
+| Flag | Effect |
+|---|---|
+| `--record PATH` / `--replay PATH` | capture a session to JSONL and replay it anywhere (no radio) |
+| `--save-calibration` / `--load-calibration` | skip the 30 s quiet baseline on repeat runs |
+| `--backend udp --udp-port 5005` | ingest external RSSI nodes as JSON datagrams |
+| `--webhook URL` | POST transition/anomaly events to Home Assistant, n8n, ... |
+| `--ignore-bssid` / `--only-connected` | filter noisy neighbour or virtual APs |
+| `--interval`, `--calibrate` | sampling period and baseline seconds |
+
+HTTP surface: `/` dashboard · `/api/state` · `/api/history` · `/api/stream`
+(SSE) · `/api/export` (CSV/JSON) · `/metrics` (Prometheus).
+
+## Privacy
+
+Nothing leaves the machine. The SQLite log stores signal statistics and state
+only - never packet contents, never who is connected. Webhooks are the single
+opt-in exception: only transition/anomaly events go to the exact URLs you set.
+CSI sensing sees through walls: tell the household it is running.
+
+## Tests
+
+```bash
+python3 -m unittest discover -s tests -p "test_wraith_*.py" -v
+```
+
+71 tests: capture parsing (mocked OS calls), DSP/fusion/state, store, server
+endpoints, CSI algorithms and sources. All synthetic - none of it is evidence
+about a room.

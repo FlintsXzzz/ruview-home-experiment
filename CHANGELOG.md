@@ -5,6 +5,32 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added (Wraith: the no-hardware sensing app)
+- `wraith/`: zero-dependency WiFi sensing app for the laptop you already own -
+  live RSSI capture (Windows Native Wifi, Linux nmcli/iw, macOS airport/wdutil/
+  system_profiler, universal ping-jitter proxy, UDP JSON feed), Hampel/baseline/
+  coherence-gated DSP, multi-AP fusion, hysteretic room state and anomaly
+  z-score, SQLite log, SSE dashboard, record/replay, calibration persistence,
+  Prometheus `/metrics`, CSV/JSON export, opt-in webhooks, `--doctor` and
+  `--headless --json`. Renamed from the RavenScope-style frontend.
+- `wraith/csi.py`: genuine-CSI analytics - phase unwrapping/linear-trend
+  removal, conjugate ratio, Hampel, motion/static variance-ratio subcarrier
+  selection, Goertzel spectrum, breathing/motion band energies, a
+  confidence-scored breathing estimate, Doppler profile and Fresnel
+  modulation physics. It never derives CSI from RSSI; with no CSI it reports
+  the tier locked.
+- CSI sources with no extra hardware: `--csi-file` (JSONL from
+  `csi_receiver.py`/`scope.py`, optional `--csi-follow`), `--csi-udp PORT`,
+  and a clearly-labelled `--csi-demo` synthetic preview.
+- `docs/wraith.md`; `wraith` console entry point; 71 new tests (262 total).
+
+### Changed
+- Merged #13 (integrations, scope/baseline/fuse scripts, docs, wiki).
+- `paho-mqtt` requirement is now `>=2.2.0,<3` (supersedes stale PR #7, which
+  was closed rather than merged because it predated recent main work).
+- Issue #2 annotated: G1 remains the hardware-lane gate; the no-hardware lane
+  does not depend on it.
+
 ### Added (frontend: ESP32/CSI input for RavenScope)
 - `integrations/ravenscope/csi_udp.py`: a RavenScope capture backend that
   decodes ADR-018 CSI datagrams off UDP:5005, converts amplitudes to dB so
