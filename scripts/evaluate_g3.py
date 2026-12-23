@@ -89,18 +89,34 @@ def main(argv=None) -> int:
     ap.add_argument("--samples", required=True)
     ap.add_argument("--segments", required=True)
     ap.add_argument("--config", default="config/gates.json")
+    ap.add_argument("--fs", type=float, default=None,
+                    help="CSI sample rate (Hz); adds a Nyquist feasibility guard")
     ap.add_argument("--out", default=None)
     args = ap.parse_args(argv)
 
     try:
+        thresholds = load_thresholds(args.config)
         report = evaluate(
             load_samples(args.samples),
             json.loads(Path(args.segments).read_text(encoding="utf-8")),
-            load_thresholds(args.config),
+            thresholds,
         )
     except (OSError, ValueError, KeyError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+    if args.fs is not None:
+        import nyquist  # same directory
+        rep = nyquist.check(
+            args.fs,
+            safety=float(thresholds.get("nyquist_safety", nyquist.SAFETY)),
+            breathing_band=thresholds.get("breathing_band_hz"),
+            heart_band=thresholds.get("heart_band_hz"))
+        report["nyquist"] = rep
+        if not rep["breathing"]:
+            report["pass"] = False
+            report["nyquist_fail"] = (
+                f"breathing band {rep['breathing_band_hz']} exceeds Nyquist "
+                f"at fs={args.fs:g} Hz - the samples cannot support this claim")
     text = json.dumps(report, indent=2)
     if args.out:
         Path(args.out).write_text(text + "\n", encoding="utf-8")

@@ -1,0 +1,315 @@
+#!/usr/bin/env python3
+"""Import public WiFi CSI datasets into the canonical replay rows.
+
+The repo's tools speak one row shape:
+
+    {"ts": ..., "node_id": ..., "amplitudes": [...], "phases": [...],
+     "rssi": ..., "label": ..., "dataset": ...}
+
+This importer reads the *portable* formats (JSONL, JSON, CSV, NPY) so CSI from
+MM-Fi, Widar, UT-HAR, SignFi, "Exposing the CSI" or your own capture can be
+replayed through csi_receiver.py, scope.py and Wraith without extra hardware.
+Dataset-native containers (.mat/.pcap) are converted once with the dataset's
+own tooling first - see docs/datasets.md; this script never guesses a private
+layout.
+
+`--dataset NAME` only tags provenance (and prints the documented recipe); it
+does not silently pretend to parse that dataset's native format.
+
+Usage:
+  python3 scripts/datasets.py --input frames.npy --format npy --fs 100 \
+      --dataset mm-fi --out frames.jsonl
+  python3 scripts/datasets.py --input dump.csv --format csv \
+      --amp-col amplitudes --ts-col ts --label-col activity --out frames.jsonl
+  python3 scripts/datasets.py --input rows.json --format json --out frames.jsonl
+"""
+
+import argparse
+import csv
+import json
+import math
+import re
+import struct
+import sys
+from pathlib import Path
+
+#: Provenance labels only: each is a documented conversion recipe, never a
+#: native parser. Rates must come from the dataset's own documentation.
+DATASETS = {
+    "mm-fi": "WiFi CSI via Atheros tool; convert .mat to .npy with the dataset's "
+             "tooling, keep amplitude+phase, pass the documented rate with --fs.",
+    "widar": "CSI/BVP in .mat; export amplitude arrays to .npy, pass the rate "
+             "from the dataset docs with --fs.",
+    "ut-har": "CSI in .mat with activity labels; export to .npy + a labels CSV, "
+              "join with --label-col.",
+    "signfi": "Per-gesture .mat files; export each to .npy and import them one "
+              "by one with --label set on the command line.",
+    "exposing-csi": "Wi-Fi 6 CSI from the Exposing-the-CSI release; export their "
+                    "frames to JSONL/CSV first, then import.",
+}
+
+_NPY_DTYPES = {
+    "<f4": "f", "<f8": "d", "<i2": "h", "<i4": "i", "<i8": "q",
+    "<u1": "B", "<u2": "H", "<u4": "I", "<u8": "Q",
+    ">f4": "f", ">f8": "d", ">i2": "h", ">i4": "i", ">i8": "q",
+    ">u1": "B", ">u2": "H", ">u4": "I", ">u8": "Q",
+    "|u1": "B", "|i1": "b",
+}
+
+
+def read_npy(path):
+    """Minimal pure-Python .npy reader -> list of rows (lists of numbers).
+
+    Supports v1/v2/v3 headers, C-ordered numeric arrays of 1 or 2 dimensions.
+    Rejects object/structured dtypes and Fortran order instead of guessing.
+    """
+    raw = Path(path).read_bytes()
+    if raw[:6] != b"\x93NUMPY":
+        raise ValueError("not a .npy file")
+    major = raw[6]
+    if major == 1:
+        hlen = struct.unpack("<H", raw[8:10])[0]
+        start = 10
+    elif major in (2, 3):
+        hlen = struct.unpack("<I", raw[8:12])[0]
+        start = 12
+    else:
+        raise ValueError(f"unsupported .npy version {major}")
+    header = raw[start:start + hlen].decode("latin1")
+    data = raw[start + hlen:]
+    descr_m = re.search(r"['\"]descr['\"]\s*:\s*['\"]([^'\"]+)['\"]", header)
+    descr = descr_m.group(1) if descr_m else ""
+    fortran = bool(re.search(r"['\"]fortran_order['\"]\s*:\s*True", header))
+    shape_m = re.search(r"['\"]shape['\"]\s*:\s*\(([^)]*)\)", header)
+    shape = tuple(int(x) for x in shape_m.group(1).split(",") if x.strip()) \
+        if shape_m else ()
+    if descr not in _NPY_DTYPES:
+        raise ValueError(f"unsupported dtype {descr!r}")
+    if fortran:
+        raise ValueError("Fortran-ordered arrays are not supported")
+    if len(shape) not in (1, 2):
+        raise ValueError(f"expected a 1-D or 2-D array, got shape {shape}")
+    code = _NPY_DTYPES[descr]
+    endian = ">" if descr.startswith(">") else "<"
+    size = struct.calcsize(endian + code)
+    count = math.prod(shape) if shape else 0
+    if len(data) < count * size:
+        raise ValueError("truncated .npy payload")
+    flat = struct.unpack(endian + code * count, data[:count * size])
+    if len(shape) == 1:
+        return [list(flat)]
+    cols = shape[1]
+    return [list(flat[i * cols:(i + 1) * cols]) for i in range(shape[0])]
+
+
+def _num(value):
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _parse_list(value):
+    """'1.0 2.0 3.0' / '1,2,3' / '[1,2,3]' -> [1.0,2.0,3.0]."""
+    if isinstance(value, (list, tuple)):
+        return [float(v) for v in value if _num(v) is not None]
+    text = str(value or "").strip().strip("[]")
+    if not text:
+        return []
+    for sep in (";", "|", ","):
+        if sep in text:
+            parts = text.split(sep)
+            break
+    else:
+        parts = text.split()
+    out = []
+    for part in parts:
+        num = _num(part.strip())
+        if num is not None:
+            out.append(num)
+    return out
+
+
+def _row_from_mapping(obj, amp_col, phase_col, ts_col, rssi_col, label_col,
+                      node_col, amp_prefix, fs, default_label, dataset):
+    amps = _parse_list(obj.get(amp_col)) if amp_col in obj else []
+    if not amps and amp_prefix:
+        keys = sorted((k for k in obj if str(k).startswith(amp_prefix)),
+                      key=lambda k: int(str(k)[len(amp_prefix):] or 0))
+        amps = [v for v in (_num(obj.get(k)) for k in keys) if v is not None]
+    if len(amps) < 2:
+        return None
+    phases = _parse_list(obj.get(phase_col)) if phase_col and phase_col in obj else []
+    ts = _num(obj.get(ts_col)) if ts_col and ts_col in obj else None
+    rssi = _num(obj.get(rssi_col)) if rssi_col and rssi_col in obj else None
+    label = obj.get(label_col) if label_col and label_col in obj else default_label
+    node = _num(obj.get(node_col)) if node_col and node_col in obj else 0
+    out = {
+        "ts": ts,
+        "node_id": int(node or 0),
+        "amplitudes": amps,
+        "_fs": fs,  # consumed by main(), stripped from the output
+    }
+    if phases and len(phases) == len(amps):
+        out["phases"] = phases
+    if rssi is not None:
+        out["rssi"] = rssi
+    if label is not None:
+        out["label"] = label
+    if dataset is not None:
+        out["dataset"] = dataset
+    return out
+
+
+def _iter_jsonl(path, strict=False):
+    for i, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            obj = json.loads(line)
+        except ValueError:
+            if strict:
+                raise ValueError(f"line {i}: malformed JSON")
+            continue
+        if isinstance(obj, dict):
+            yield obj
+
+
+def _iter_json(path):
+    obj = json.loads(Path(path).read_text(encoding="utf-8"))
+    if isinstance(obj, dict):
+        for key in ("frames", "rows", "data"):
+            if isinstance(obj.get(key), list):
+                obj = obj[key]
+                break
+        else:
+            obj = [obj]
+    if not isinstance(obj, list):
+        raise ValueError("JSON must be a list of objects or {'frames': [...]}")
+    for item in obj:
+        if isinstance(item, dict):
+            yield item
+
+
+def _iter_csv(path):
+    with open(path, "r", encoding="utf-8", errors="replace", newline="") as f:
+        for row in csv.DictReader(f):
+            yield row
+
+
+def _iter_npy(path):
+    for amps in read_npy(path):
+        yield {"amplitudes": amps}
+
+
+def load_rows(path, fmt, strict=False):
+    """Yield raw mappings from one file, whatever its format."""
+    if fmt == "jsonl":
+        return _iter_jsonl(path, strict=strict)
+    if fmt == "json":
+        return _iter_json(path)
+    if fmt == "csv":
+        return _iter_csv(path)
+    if fmt == "npy":
+        return _iter_npy(path)
+    raise ValueError(f"unknown format {fmt!r}")
+
+
+def convert(path, fmt, amp_col="amplitudes", phase_col="phases", ts_col="ts",
+            rssi_col="rssi", label_col=None, node_col="node_id",
+            amp_prefix="amp_", fs=None, default_label=None, dataset=None,
+            limit=None, strict=False, stats=None):
+    """Convert one file into canonical rows.
+
+    ``ts`` is taken from the row when present; otherwise a timeline is
+    synthesized **only** when ``fs`` is given (never silently from a row
+    index). ``stats`` (a dict, optional) collects read/kept/skipped counts.
+    """
+    stats = stats if stats is not None else {}
+    stats.update({"read": 0, "kept": 0, "skipped": 0})
+    rows = []
+    t0 = None
+    for obj in load_rows(path, fmt, strict=strict):
+        stats["read"] += 1
+        row = _row_from_mapping(obj, amp_col, phase_col, ts_col, rssi_col,
+                                label_col, node_col, amp_prefix, fs,
+                                default_label, dataset)
+        if row is None:
+            stats["skipped"] += 1
+            continue
+        rate = row.pop("_fs")
+        if row["ts"] is None and rate:
+            if t0 is None:
+                t0 = 0.0
+            row["ts"] = t0
+            t0 += 1.0 / rate
+        if row["ts"] is None:
+            raise ValueError(
+                "rows have no timestamp; pass --fs to synthesize a timeline")
+        rows.append(row)
+        stats["kept"] += 1
+        if limit and len(rows) >= limit:
+            break
+    return rows
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--input", required=True, help="file to read")
+    ap.add_argument("--format", required=True, choices=["jsonl", "json", "csv", "npy"])
+    ap.add_argument("--dataset", default=None, help="provenance label (see DATASETS)")
+    ap.add_argument("--out", default=None, help="output JSONL (default: stdout)")
+    ap.add_argument("--fs", type=float, default=None,
+                    help="sample rate to synthesize ts when rows have none")
+    ap.add_argument("--limit", type=int, default=None)
+    ap.add_argument("--amp-col", default="amplitudes")
+    ap.add_argument("--amp-prefix", default="amp_",
+                    help="fallback: columns named amp_0, amp_1, ...")
+    ap.add_argument("--phase-col", default="phases")
+    ap.add_argument("--ts-col", default="ts")
+    ap.add_argument("--rssi-col", default="rssi")
+    ap.add_argument("--label-col", default=None)
+    ap.add_argument("--node-col", default="node_id")
+    ap.add_argument("--label", default=None, help="label for every row")
+    ap.add_argument("--strict", action="store_true",
+                    help="fail on malformed input instead of skipping it")
+    args = ap.parse_args(argv)
+
+    if args.dataset and args.dataset not in DATASETS:
+        print(f"error: unknown dataset {args.dataset!r}; known: "
+              + ", ".join(sorted(DATASETS)), file=sys.stderr)
+        return 2
+    if args.dataset:
+        print(f"note: {args.dataset}: {DATASETS[args.dataset]}", file=sys.stderr)
+    if args.fs is not None and args.fs <= 0:
+        print("error: --fs must be positive", file=sys.stderr)
+        return 2
+
+    try:
+        stats = {}
+        rows = convert(
+            args.input, args.format, amp_col=args.amp_col,
+            phase_col=args.phase_col, ts_col=args.ts_col,
+            rssi_col=args.rssi_col, label_col=args.label_col,
+            node_col=args.node_col, amp_prefix=args.amp_prefix,
+            fs=args.fs, default_label=args.label, dataset=args.dataset,
+            limit=args.limit, strict=args.strict, stats=stats)
+    except (OSError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    if stats.get("skipped"):
+        print(f"note: skipped {stats['skipped']} unusable rows "
+              f"of {stats['read']} (use --strict to fail instead)",
+              file=sys.stderr)
+
+    text = "".join(json.dumps(r, sort_keys=True) + "\n" for r in rows)
+    if args.out:
+        Path(args.out).write_text(text, encoding="utf-8")
+        print(f"wrote {len(rows)} rows to {args.out}", file=sys.stderr)
+    else:
+        sys.stdout.write(text)
+    return 0 if rows else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

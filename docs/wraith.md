@@ -1,5 +1,8 @@
 # Wraith - no-hardware WiFi sensing
 
+> Name note: unrelated to the WRAITH ESP32 radio-tomography preprint
+> (Zenodo 24370428) - different project, same word.
+
 Wraith is the no-hardware lane of this repo: it senses with the WiFi your
 laptop already has, and it never pretends the radio can do more than it can.
 
