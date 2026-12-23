@@ -141,6 +141,7 @@ CSI sensing sees through walls: tell the household it is running.
 python3 -m unittest discover -s tests -p "test_wraith_*.py" -v
 ```
 
-71 tests: capture parsing (mocked OS calls), DSP/fusion/state, store, server
+74 tests (plus the MQTT wire/bridge tests in `tests/test_mqtt.py`): capture
+parsing (mocked OS calls), DSP/fusion/state, store, server
 endpoints, CSI algorithms and sources. All synthetic - none of it is evidence
 about a room.
