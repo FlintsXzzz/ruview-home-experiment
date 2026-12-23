@@ -310,8 +310,14 @@ def _headless_loop(engine, as_json: bool = False) -> int:
                 keys = ("ts", "state", "energy", "z", "dwell", "n_links",
                         "n_reliable", "calibrating", "calib_remaining",
                         "sector", "sector_conf", "sectors")
-                print(json.dumps({k: s.get(k) for k in keys}, sort_keys=True),
-                      flush=True)
+                data = {k: s.get(k) for k in keys}
+                csi = s.get("csi") or {}
+                if csi.get("active"):
+                    data["csi"] = {k: csi.get(k) for k in (
+                        "active", "synthetic", "subcarriers", "fs",
+                        "nyquist_hz", "motion", "breathing_bpm",
+                        "breathing_conf", "doppler_hz")}
+                print(json.dumps(data, sort_keys=True), flush=True)
             else:
                 bar = _bar_char() * int(min(1.0, s.get("energy", 0)) * 30)
                 cal = " [calibrating]" if s.get("calibrating") else ""

@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import math
 import struct
+import sys
 from typing import List, Optional, Tuple
 
 #: pcap magic -> (struct endianness, timestamp units per second)
@@ -60,7 +61,7 @@ class NexmonPcapCsiSource:
     name = "csi:nexmon-pcap"
     synthetic = False
 
-    def __init__(self, path: str, chip: str = "int16"):
+    def __init__(self, path: str, chip: str = "int16", stream=None):
         if chip in _FLOAT_CHIPS:
             raise ValueError(
                 f"bcm{chip} uses a float CSI encoding that is not decoded here; "
@@ -73,11 +74,20 @@ class NexmonPcapCsiSource:
         self.chip = chip
         self.frames = 0
         self.subcarriers = 0
-        self._fh = open(path, "rb")
+        # path "-" reads a live stream (e.g. `tcpdump -w - | ...`); a stream
+        # argument lets tests inject bytes without touching stdin.
+        if stream is not None:
+            self._fh = stream
+        elif path == "-":
+            self._fh = sys.stdin.buffer
+        else:
+            self._fh = open(path, "rb")
+        self._owns_fh = path != "-"
         try:
             self._endian, self._ts_div = self._read_global_header()
         except Exception:
-            self._fh.close()
+            if self._owns_fh:
+                self._fh.close()
             raise
 
     # -- pcap container ---------------------------------------------------
@@ -152,6 +162,8 @@ class NexmonPcapCsiSource:
                 "amplitudes": amps, "phases": phases}
 
     def close(self) -> None:
+        if not self._owns_fh:
+            return
         try:
             self._fh.close()
         except OSError:

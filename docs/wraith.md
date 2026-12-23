@@ -36,7 +36,7 @@ expose it, and Windows/macOS drivers essentially never do. Honest options:
 
 | Source | Hardware | Notes |
 |---|---|---|
-| Laptop NIC + [Nexmon CSI](https://github.com/seemoo-lab/nexmon_csi) | Broadcom chips (e.g. bcm43455c0 on a Raspberry Pi, bcm4339, bcm4358, bcm4366c0) | Linux/monitor mode; "no extra hardware" only if your machine has one of those chips |
+| Laptop NIC + [Nexmon CSI](https://github.com/seemoo-lab/nexmon_csi) | Broadcom chips (e.g. bcm43455c0 on a Raspberry Pi, bcm4339, bcm4358, bcm4366c0) | Linux/monitor mode; "no extra hardware" only if your machine has one of those chips. Wraith reads a saved pcap (`--csi-nexmon csi.pcap`) or a live pipe (`tcpdump -i wlan0 -w - | python3 -m wraith --csi-nexmon -`) |
 | Intel 5300 CSI Tool / PicoScenes | Specific older Intel/Atheros NICs | Research drivers, Linux |
 | Recorded CSI dataset or a file | none | `--csi-file PATH` replays what real hardware once recorded |
 | Another host on the LAN | whatever it has | `--csi-udp PORT` accepts JSON CSI rows |
