@@ -127,6 +127,7 @@ class LinkStats:
     coherence: float = 0.0         # how trustworthy this link is right now
     samples: int = 0
     reliable: bool = False
+    cached: bool = False          # value from a periodic scan cache (jumpy)
     last_seen: float = 0.0         # wall-clock ts of the last reading
     peak_hz: float = 0.0           # dominant spectral peak (Nyquist-bounded)
     peak_power: float = 0.0        # normalized power of that peak

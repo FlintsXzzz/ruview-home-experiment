@@ -233,5 +233,8 @@ class MacOSBackend(CaptureBackend):
                 continue
             s.links[raw] = rssi
             s.ssids[raw] = raw
+            # Neighbours come from the periodic scan: their values jump in
+            # steps, so they must not drive room-energy fusion.
+            s.cached.add(raw)
 
         return s if s.links else None

@@ -50,9 +50,18 @@ def fuse_energy(links: Dict[str, LinkStats], now: Optional[float] = None,
     if not eligible:
         return 0.0, 0
 
+    # A link whose value comes from a periodic scan cache (neighbour APs on
+    # Windows/macOS/Linux) jumps in steps; the DSP reads each jump as a huge
+    # perturbation. Measured on Windows: 95.8% false "present" with cached
+    # neighbours vs 1.2% with the live connected AP alone. Use live links to
+    # drive the room value whenever any exist; cached links still count for
+    # direction.
+    live = [s for s in eligible if not s.cached]
+    source = live or eligible
+
     # Prefer coherence-gated links; fall back to any warm link so a cold start
     # still reports something.
-    pool = [s for s in eligible if s.reliable] or eligible
+    pool = [s for s in source if s.reliable] or source
     fused = max(s.energy for s in pool)
 
     n_reliable = sum(1 for s in eligible if s.reliable)

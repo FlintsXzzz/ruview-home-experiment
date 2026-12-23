@@ -8,7 +8,7 @@ The engine takes care of timing, DSP, and state.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Dict, Optional
+from typing import Dict, Optional, Set
 
 
 @dataclass
@@ -21,6 +21,9 @@ class Sample:
     ssids: Dict[str, str] = field(default_factory=dict)
     primary: Optional[str] = None      # the connected AP's bssid, if known
     unit: str = "dBm"                  # "dBm" or "proxy"
+    #: BSSIDs whose value comes from a periodic scan cache (jumps in steps)
+    #: rather than a live query. They must not drive room-energy fusion.
+    cached: Set[str] = field(default_factory=set)
 
     @property
     def n(self) -> int:

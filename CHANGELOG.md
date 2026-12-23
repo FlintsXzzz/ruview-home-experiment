@@ -5,6 +5,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed (scan-cached neighbour APs)
+- Neighbour access points whose RSSI comes from the OS scan cache (Windows
+  BSS list, macOS neighbour scan, `nmcli` scanned rows) are now marked as
+  cached and cannot drive room-energy fusion; live links always win, and
+  cached links still contribute to direction. **Measured on real hardware:**
+  the empty-room "present" rate on Windows fell from **95.8% to 1.2%** after
+  the fix (G2 criterion ≤ 20%), matching the live-connected-AP baseline.
+- `Sample.cached` / `LinkStats.cached`, preserved by the universal filters;
+  fusion tests for cached-vs-live and cached-only cases.
+
 ### Added (verified bibliography, 2026-12-23)
 - `scripts/bibliography.py`: scans the repo for arXiv/DOI links, resolves them
   against the public arXiv and Crossref APIs and writes
