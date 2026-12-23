@@ -23,3 +23,10 @@ __pycache__/
 build/
 dist/
 *.egg-info/
+
+# Local tool caches / reports
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.ruff_cache/
