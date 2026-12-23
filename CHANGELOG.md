@@ -5,6 +5,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added (verified bibliography, 2026-12-23)
+- `scripts/bibliography.py`: scans the repo for arXiv/DOI links, resolves them
+  against the public arXiv and Crossref APIs and writes
+  `docs/research/bibliography.md` plus a machine-readable `.jsonl`. Full texts
+  are never downloaded or vendored - metadata and links only, so every paper's
+  license is respected.
+- `tests/test_bibliography.py` (7 tests over fixture payloads and a temp tree).
+- First run: 18 references, 17 resolved with exact titles/authors/venues; the
+  one unresolved DOI keeps its link and a ⚠ marker rather than a guessed title.
+
 ### Added (Nexmon pcap CSI + GitHub landscape, 2026-12-23)
 - `wraith/capture/nexmon.py` + `--csi-nexmon`/`--nexmon-chip`: read genuine
   CSI from Nexmon classic-pcap captures (Ethernet, int16 chips such as
