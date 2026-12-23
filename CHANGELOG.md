@@ -3,7 +3,7 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.4.0] - 2026-12-24
 
 ### Added (G2 scorer for Wraith, 2026-12-24)- `scripts/g2_wraith.py`: joins a Wraith SQLite/JSONL state timeline with
   pre-registered marker trials and scores G2 through the same
