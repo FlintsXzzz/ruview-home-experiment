@@ -209,6 +209,7 @@ class DoctorAndCliTests(unittest.TestCase):
             "--replay", "x.jsonl", "--replay-loop", "--replay-speed", "4",
             "--udp-port", "9999", "--webhook", "http://localhost/hook",
             "--json", "--save-calibration", "cal.json",
+            "--csi-nexmon", "x.pcap", "--nexmon-chip", "4339",
         ])
         self.assertEqual(args.udp_port, 9999)
         self.assertTrue(args.replay_loop)
@@ -216,6 +217,8 @@ class DoctorAndCliTests(unittest.TestCase):
         self.assertEqual(args.webhook, ["http://localhost/hook"])
         self.assertTrue(args.json)
         self.assertEqual(args.save_calibration, "cal.json")
+        self.assertEqual(args.csi_nexmon, "x.pcap")
+        self.assertEqual(args.nexmon_chip, "4339")
 
 
 if __name__ == "__main__":

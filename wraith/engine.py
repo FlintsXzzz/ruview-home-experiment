@@ -294,6 +294,7 @@ class SensingEngine:
                 "energy": round(st.energy, 3),
                 "coherence": round(st.coherence, 3),
                 "reliable": st.reliable,
+                "cached": st.cached,
                 "age": round(age, 1),
                 "stale": age > _STALE_AFTER,
                 "peak_hz": round(st.peak_hz, 2),

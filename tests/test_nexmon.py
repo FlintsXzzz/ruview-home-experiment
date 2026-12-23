@@ -12,8 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from wraith.capture.nexmon import NexmonPcapCsiSource
 
 
-def _pcap(path, packets, linktype=1, endian="<", nsec=False):
-    """Write a classic pcap file independently of the reader."""
+def _pcap_bytes(packets, linktype=1, endian="<", nsec=False):
+    """Classic pcap bytes, built independently of the reader."""
     magic = {(True, "<"): b"\x4d\x3c\xb2\xa1", (True, ">"): b"\xa1\xb2\x3c\x4d",
              (False, "<"): b"\xd4\xc3\xb2\xa1", (False, ">"): b"\xa1\xb2\xc3\xd4"}[
                  (nsec, endian)]
@@ -21,7 +21,11 @@ def _pcap(path, packets, linktype=1, endian="<", nsec=False):
     for ts_sec, ts_frac, data in packets:
         blob += struct.pack(endian + "IIII", ts_sec, ts_frac, len(data), len(data))
         blob += data
-    Path(path).write_bytes(blob)
+    return blob
+
+
+def _pcap(path, packets, linktype=1, endian="<", nsec=False):
+    Path(path).write_bytes(_pcap_bytes(packets, linktype, endian, nsec))
 
 
 def _eth_ip_udp(payload, src_mac=b"NEXMON"):
@@ -121,6 +125,19 @@ class NexmonPcapTests(unittest.TestCase):
             _pcap(p, [(1, 0, _eth_ip_udp(b"\x00" * 10))])  # too short
             rows, _src = self._read_all(p)
             self.assertEqual(rows, [])
+
+    def test_reads_a_live_stream(self):
+        import io
+
+        blob = _pcap_bytes([(10, 0, _eth_ip_udp(_csi_payload(self.PAIRS)))])
+        src = NexmonPcapCsiSource("-", stream=io.BytesIO(blob))
+        try:
+            row = src.read_one()
+            self.assertIsNotNone(row)
+            self.assertEqual(len(row["amplitudes"]), 3)
+            self.assertIsNone(src.read_one())  # exhausted
+        finally:
+            src.close()
 
 
 if __name__ == "__main__":

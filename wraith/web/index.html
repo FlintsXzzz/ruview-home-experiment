@@ -432,8 +432,10 @@ function applySnap(d){
   (d.links||[]).forEach(lk=>{ const row=document.createElement('div');
     row.className='link'+((lk.reliable && !lk.stale)?'':' dead');
     if(lk.stale) row.title='stale link — no update for '+Math.round(lk.age||0)+'s';
+    else if(lk.cached) row.title='scan-cached neighbour AP: drives direction, not room energy';
     const hz = lk.peak_hz ? ' · '+Number(lk.peak_hz).toFixed(2)+' Hz' : '';
-    row.innerHTML=`<div class="nm">${linkName(lk)}</div>
+    const scan = lk.cached ? ' <small>scan</small>' : '';
+    row.innerHTML=`<div class="nm">${linkName(lk)}${scan}</div>
       <div class="spark"><i style="width:${Math.min(100,(lk.energy||0)*100)}%"></i></div>
       <div class="rssi">${esc(lk.rssi)} ${unitLbl}${hz}</div>`;
     wrap.appendChild(row); });
