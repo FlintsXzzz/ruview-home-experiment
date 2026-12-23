@@ -47,6 +47,10 @@ DATASETS = {
               "by one with --label set on the command line.",
     "exposing-csi": "Wi-Fi 6 CSI from the Exposing-the-CSI release; export their "
                     "frames to JSONL/CSV first, then import.",
+    "intel-csi-respiratory": "Intel Wi-Fi CSI respiratory dataset (Zenodo "
+                             "20122379, CC-BY-4.0): CSV with timestamp and "
+                             "real-N/imag-N columns; use --real-prefix real- "
+                             "--imag-prefix imag- --ts-col timestamp.",
 }
 
 _NPY_DTYPES = {
@@ -221,15 +225,28 @@ def _parse_list(value):
 
 
 def _row_from_mapping(obj, amp_col, phase_col, ts_col, rssi_col, label_col,
-                      node_col, amp_prefix, fs, default_label, dataset):
+                      node_col, amp_prefix, fs, default_label, dataset,
+                      real_prefix=None, imag_prefix=None):
     amps = _parse_list(obj.get(amp_col)) if amp_col in obj else []
     if not amps and amp_prefix:
         keys = sorted((k for k in obj if str(k).startswith(amp_prefix)),
                       key=lambda k: int(str(k)[len(amp_prefix):] or 0))
         amps = [v for v in (_num(obj.get(k)) for k in keys) if v is not None]
+    phases = _parse_list(obj.get(phase_col)) if phase_col and phase_col in obj else []
+    if not amps and real_prefix and imag_prefix:
+        # I/Q column pairs (Intel-style CSI): amplitude = |H|, phase = arg(H).
+        amps, phases = [], []
+        idx = 0
+        while f"{real_prefix}{idx}" in obj and f"{imag_prefix}{idx}" in obj:
+            re_v = _num(obj[f"{real_prefix}{idx}"])
+            im_v = _num(obj[f"{imag_prefix}{idx}"])
+            if re_v is None or im_v is None:
+                break
+            amps.append(math.hypot(re_v, im_v))
+            phases.append(math.atan2(im_v, re_v))
+            idx += 1
     if len(amps) < 2:
         return None
-    phases = _parse_list(obj.get(phase_col)) if phase_col and phase_col in obj else []
     ts = _num(obj.get(ts_col)) if ts_col and ts_col in obj else None
     rssi = _num(obj.get(rssi_col)) if rssi_col and rssi_col in obj else None
     label = obj.get(label_col) if label_col and label_col in obj else default_label
@@ -329,7 +346,7 @@ def convert(path, fmt, amp_col="amplitudes", phase_col="phases", ts_col="ts",
             rssi_col="rssi", label_col=None, node_col="node_id",
             amp_prefix="amp_", fs=None, default_label=None, dataset=None,
             limit=None, strict=False, stats=None, mat_key=None,
-            mat_transpose=False):
+            mat_transpose=False, real_prefix=None, imag_prefix=None):
     """Convert one file into canonical rows.
 
     ``ts`` is taken from the row when present; otherwise a timeline is
@@ -345,7 +362,8 @@ def convert(path, fmt, amp_col="amplitudes", phase_col="phases", ts_col="ts",
         stats["read"] += 1
         row = _row_from_mapping(obj, amp_col, phase_col, ts_col, rssi_col,
                                 label_col, node_col, amp_prefix, fs,
-                                default_label, dataset)
+                                default_label, dataset, real_prefix,
+                                imag_prefix)
         if row is None:
             stats["skipped"] += 1
             continue
@@ -378,6 +396,10 @@ def main(argv=None) -> int:
     ap.add_argument("--amp-col", default="amplitudes")
     ap.add_argument("--amp-prefix", default="amp_",
                     help="fallback: columns named amp_0, amp_1, ...")
+    ap.add_argument("--real-prefix", default=None,
+                    help="fallback: I/Q pairs real-0/imag-0 (amplitude=|H|)")
+    ap.add_argument("--imag-prefix", default=None,
+                    help="imaginary part prefix matching --real-prefix")
     ap.add_argument("--phase-col", default="phases")
     ap.add_argument("--ts-col", default="ts")
     ap.add_argument("--rssi-col", default="rssi")
@@ -411,7 +433,8 @@ def main(argv=None) -> int:
             node_col=args.node_col, amp_prefix=args.amp_prefix,
             fs=args.fs, default_label=args.label, dataset=args.dataset,
             limit=args.limit, strict=args.strict, stats=stats,
-            mat_key=args.mat_key, mat_transpose=args.mat_transpose)
+            mat_key=args.mat_key, mat_transpose=args.mat_transpose,
+            real_prefix=args.real_prefix, imag_prefix=args.imag_prefix)
     except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

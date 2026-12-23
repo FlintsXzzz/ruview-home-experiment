@@ -374,6 +374,7 @@ class _NodeState:
         self.amps: Deque[List[float]] = deque(maxlen=capacity)
         self.phases: Deque[List[float]] = deque(maxlen=capacity)
         self.fs = 0.0
+        self.prev_phase = None
 
     def push(self, row: dict) -> None:
         self.ts.append(row["ts"])
@@ -398,9 +399,13 @@ class CsiAnalyzer:
     reports ``active=False`` and the UI shows the locked tier.
     """
 
-    def __init__(self, window: int = 256, top_k: int = 12,
-                 compute_every: int = 4, default_fs: float = 20.0):
-        self.window = max(32, int(window))
+    def __init__(self, window: int = 2048, top_k: int = 12,
+                 compute_every: int = 4, default_fs: float = 20.0,
+                 analysis_seconds: float = 10.0):
+        self.window = max(64, int(window))
+        # Analyse the last N seconds, not the last N samples: at 62.5 Hz a
+        # 256-sample buffer is only 4 s, below the 8 s breathing minimum.
+        self.analysis_seconds = max(8.0, float(analysis_seconds))
         self.top_k = max(1, int(top_k))
         self.compute_every = max(1, int(compute_every))
         self.default_fs = default_fs
@@ -438,10 +443,14 @@ class CsiAnalyzer:
         max_fs = 0.0
 
         for node in self.nodes.values():
-            if len(node.amps) < 16:
-                continue
             fs = node.fs or self.default_fs
-            matrix = list(node.amps)
+            # Warm-up: the Hampel filter and EMA baseline need a moment to
+            # settle, and scoring those first samples produced a large
+            # startup spike on real recordings.
+            if len(node.amps) < max(16, int(fs * 2.0)):
+                continue
+            cap = max(32, min(len(node.amps), int(fs * self.analysis_seconds)))
+            matrix = list(node.amps)[-cap:]
             n_sc = min(len(r) for r in matrix)
             max_sc = max(max_sc, n_sc)
             max_fs = max(max_fs, fs)
@@ -449,20 +458,39 @@ class CsiAnalyzer:
             selected = variance_ratio_select(matrix, k=k)
             if not selected:
                 continue
-            series = [sum(r[j] for j in selected) / len(selected)
-                      for r in matrix]
-            raw_mean = abs(_mean(series))
-            series = detrend_linear(hampel_series(series))
-            cv = math.sqrt(_var(series)) / max(raw_mean, 1e-6)
+            # Per-subcarrier features: a moving body perturbs some subcarriers
+            # strongly and others weakly (frequency-selective fading), and
+            # their deviations have mixed signs - averaging them first cancels
+            # the very signal we want. Measured on real Intel-CSI recordings:
+            # the mean-based metric gave empty ~= walking, the per-subcarrier
+            # max separates them (walking window std 32 vs ~22 baseline).
+            raw_mean = abs(_mean([v for r in matrix for v in r[:n_sc]])) or 1.0
+            best_rms = 0.0
+            best_series = None
+            best_var = -1.0
+            for j in selected:
+                col = detrend_linear(hampel_series([r[j] for r in matrix]))
+                v = _var(col)
+                best_rms = max(best_rms, math.sqrt(max(0.0, v)))
+                if v > best_var:
+                    best_var, best_series = v, col
+            cv = best_rms / raw_mean
             max_motion = max(max_motion, cv)
 
             if node.phases:
                 ph = sanitize_phase(node.phases[-1])
-                if ph:
-                    # phase wobble adds sensitivity the amplitude mean misses
-                    max_motion = max(max_motion, math.sqrt(_var(ph)) / math.pi)
+                # Temporal phase change is motion; the spatial spread across
+                # subcarriers is a static property of the channel and would
+                # otherwise dominate the metric at a constant value.
+                if ph and node.prev_phase is not None \
+                        and len(ph) == len(node.prev_phase):
+                    delta = [a - b for a, b in zip(ph, node.prev_phase)]
+                    max_motion = max(
+                        max_motion,
+                        math.sqrt(_mean([x * x for x in delta])) / math.pi)
+                node.prev_phase = ph
 
-            bpm, conf = breathing_estimate(series, fs)
+            bpm, conf = breathing_estimate(best_series, fs)
             # Can't read breathing while the body is moving.
             if cv > 0.15:
                 conf = 0.0

@@ -1,6 +1,7 @@
 """Tests for scripts/datasets.py (synthetic fixtures only)."""
 
 import json
+import math
 import struct
 import sys
 import tempfile
@@ -169,6 +170,19 @@ class ConvertTests(unittest.TestCase):
             self.assertEqual(len(rows), 2)
             self.assertEqual((stats["read"], stats["kept"], stats["skipped"]),
                              (3, 2, 1))
+
+    def test_iq_columns_become_amplitude_and_phase(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "iq.csv"
+            p.write_text("timestamp,real-0,imag-0,real-1,imag-1\n"
+                         "5.0,3,4,0,-2\n", encoding="utf-8")
+            rows = datasets.convert(str(p), "csv", ts_col="timestamp",
+                                    real_prefix="real-", imag_prefix="imag-")
+            self.assertEqual(rows[0]["ts"], 5.0)
+            self.assertAlmostEqual(rows[0]["amplitudes"][0], 5.0)
+            self.assertAlmostEqual(rows[0]["phases"][0], math.atan2(4, 3))
+            self.assertAlmostEqual(rows[0]["amplitudes"][1], 2.0)
+            self.assertAlmostEqual(rows[0]["phases"][1], -math.pi / 2)
 
     def test_empty_dataset_exits_1(self):
         with tempfile.TemporaryDirectory() as td:

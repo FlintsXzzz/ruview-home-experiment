@@ -44,7 +44,31 @@ expose it, and Windows/macOS drivers essentially never do. Honest options:
 If your laptop cannot expose CSI, use the RSSI tier - it is the honest
 capability of commodity WiFi.
 
-## CSI row contract
+## Real-data check (2026-12-23)
+
+One CC-BY-4.0 Intel Wi-Fi CSI respiratory recording (Zenodo 20122379) was
+imported with `scripts/datasets.py` (52 subcarriers, ~62 Hz, from `real-N`/
+`imag-N` I/Q columns):
+
+- importer: 2130 "sitting+walking" rows and 4480 "empty" rows, phase from
+  `arg(H)`;
+- `scripts/nyquist.py`: 62.5 Hz → Nyquist 31 Hz, so both the breathing and
+  heart-rate bands are inside the limit;
+- `scripts/csi_receiver.py --replay --calibration-secs 10`: the walking capture
+  produced presence events, the empty one a single "absent" event;
+- Wraith CSI analytics: steady-state motion 0.0136 (walk) vs 0.0095 (empty) -
+  correct direction - but the peaks overlap (0.0146 vs 0.0225) and breathing
+  confidence stays around 0.1 for both.
+
+The real recording exposed three bugs that synthetic fixtures missed, now
+fixed: a fixed sample-count window that was too short for the breathing band
+at high rates, a mean-over-subcarriers motion metric that cancels
+frequency-selective motion, and a phase term that measured static
+inter-subcarrier spread instead of temporal change (plus a warm-up period so
+the baseline settling is not scored). It remains a heuristic: one mixed clip
+with no segment ground truth cannot validate breathing detection.
+
+
 
 JSONL, one object per line (the schema `scripts/scope.py` and
 `scripts/csi_receiver.py` already speak):
