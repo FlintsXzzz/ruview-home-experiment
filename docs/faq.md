@@ -33,6 +33,28 @@ CI smoke tests). Live mode parses real ADR-018 frames from a flashed
 node. Same heuristic, different evidence class: replay = [synthetic]
 or [host], live node = [target]/[system] only with real captures.
 
+## Wraith says CSI is locked. Can I unlock it?
+
+Only with genuine CSI: a supported laptop NIC (Nexmon on Broadcom,
+Intel 5300, Atheros), a recorded dataset (`--csi-file`, `--csi-nexmon`),
+or another host via `--csi-udp`. RSSI cannot be turned into CSI and the
+app never fakes it. See docs/wraith.md.
+
+## Wraith showed ACTIVE with nobody moving!
+
+Check whether the moving links are scan-cached neighbour APs — the
+dashboard tags them `scan`. Room energy is fused from live links only;
+cached ones drive direction (fixed in #29, where empty-room "present"
+fell from 95.8% to 1.2%). If it still fires, recalibrate in a quiet
+room: the heuristic is motion-based and unvalidated.
+
+## How do I replay a public CSI dataset?
+
+`python3 scripts/datasets.py --input <export> --format npy|mat|csv|jsonl
+--fs <rate> --out frames.jsonl`, then `scripts/csi_receiver.py --replay
+frames.jsonl` or `python3 -m wraith --simulate --csi-file frames.jsonl`.
+Per-dataset recipes and licenses: docs/datasets.md.
+
 ## Can it detect who / how many / heart rate?
 
 Not credibly today — that's the [measured] verdict of the research audits, not modesty. Person count in the

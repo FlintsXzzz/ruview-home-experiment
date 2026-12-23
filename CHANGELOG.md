@@ -22,6 +22,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   piped straight into Wraith on a NIC Nexmon supports.
 - CLI tests cover the Nexmon flags; the Nexmon source is tested with an
   in-memory stream.
+- The MQTT client reconnects automatically (rate-limited), so a broker restart
+  no longer silently drops every later message.
+- The Windows `netsh` fallback now has an end-to-end sample test, and the FAQ
+  answers the common Wraith questions (locked CSI, false ACTIVE, dataset replay).
 
 ### Fixed (scan-cached neighbour APs)
 - Neighbour access points whose RSSI comes from the OS scan cache (Windows
