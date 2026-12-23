@@ -25,6 +25,7 @@ import webbrowser
 
 from . import __version__
 from .capture import select_backend
+from .capture.nexmon import NexmonPcapCsiSource
 from .capture.record import RecordBackend, ReplayBackend
 from .capture.ruview_csi import probe as probe_ruview
 from .csi import DemoCsiSource, FileCsiSource, UdpCsiSource
@@ -88,6 +89,12 @@ def _build_parser() -> argparse.ArgumentParser:
                    help="with --csi-file: tail the file from EOF")
     p.add_argument("--csi-udp", type=int, default=None, metavar="PORT",
                    help="consume JSON CSI rows over UDP")
+    p.add_argument("--csi-nexmon", default=None, metavar="PATH",
+                   help="read Nexmon CSI from a classic pcap capture")
+    p.add_argument("--nexmon-chip", default="int16",
+                   choices=["int16", "4339", "43455c0"],
+                   help="Nexmon chip encoding (float chips must be exported "
+                        "with csiread first)")
     p.add_argument("--csi-demo", action="store_true",
                    help="scripted synthetic CSI preview (labelled [synthetic])")
     p.add_argument("--interval", type=float, default=0.4,
@@ -173,6 +180,13 @@ def main(argv=None) -> int:
             csi_source = FileCsiSource(args.csi_file, follow=args.csi_follow)
         except OSError as e:
             print(f"  ✗ cannot read CSI file: {e}", file=sys.stderr)
+            return 2
+    elif args.csi_nexmon:
+        try:
+            csi_source = NexmonPcapCsiSource(args.csi_nexmon,
+                                             chip=args.nexmon_chip)
+        except (OSError, ValueError) as e:
+            print(f"  ✗ cannot read Nexmon pcap: {e}", file=sys.stderr)
             return 2
     elif args.csi_udp is not None:
         src = UdpCsiSource(port=args.csi_udp)
