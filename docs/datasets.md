@@ -19,7 +19,7 @@ CSI analytics with no ESP32 and no radio.
 | `json` | list of objects, or `{"frames": [...]}` | wrapper keys `frames`/`rows`/`data` |
 | `csv` | header row | Excel-style quoting; lists in a cell like `"1 2 3"` |
 | `npy` | NumPy `.npy` v1/v2/v3 | pure-Python reader: C-order numeric 1-D/2-D arrays (float/int). Fortran order and object dtypes are rejected, not guessed. |
-| `mat` | MATLAB v5 `.mat` | pure-Python reader for numeric 1-D/2-D matrices, including zlib-compressed elements. Pick a variable with `--mat-key`, transpose a column vector with `--mat-transpose`. 3-D+ arrays are rejected. |
+| `mat` | MATLAB v5 `.mat` | pure-Python reader for numeric matrices, including zlib-compressed elements. `--mat-key` picks a variable, `--mat-transpose` turns a column vector into one row, and `--mat-slice AXIS,INDEX` selects a plane from 3-D+ arrays. Structs/cells/char arrays are skipped. |
 
 ## Column mapping
 
@@ -47,10 +47,10 @@ tooling** where needed - this repo never guesses a private layout.
 | **UT-HAR** | `.zip` mirror only; format unverified | Verify the archive, export to CSV/NPY, then import |
 | **SignFi** (IMWUT 2018, [DOI](https://doi.org/10.1145/3191755)) | `dataset_lab_276_dl.mat` etc., MATLAB v5, variable `csid_lab` of shape (200, 30, 3, 5520); `sign_labels.csv` has the 276 labels; restricted terms of use | Slice to a 2-D frame matrix, import with `--format mat --mat-key csid_lab`, join labels from the CSV |
 
-`.mat` import reads MATLAB v5 numeric matrices (1-D/2-D), including
-zlib-compressed elements. Higher-dimensional arrays are rejected with a clear
-message rather than reshaped by guesswork - slice them with the dataset's own
-code first.
+`.mat` import reads MATLAB v5 numeric matrices, including zlib-compressed
+elements. A 3-D+ variable (e.g. MM-Fi's `CSIamp`) needs an explicit
+`--mat-slice AXIS,INDEX` - no axis is guessed for you - while structs, cells
+and char arrays are skipped rather than reinterpreted.
 
 Always pass the rate the dataset documents (`--fs`); the Nyquist guard
 (`scripts/nyquist.py`) tells you whether that rate can support the claim you
