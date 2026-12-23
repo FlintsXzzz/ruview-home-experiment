@@ -14,7 +14,6 @@ sends to whatever port the backend reports.
 
 import dataclasses
 import importlib.util
-import json
 import os
 import socket
 import subprocess

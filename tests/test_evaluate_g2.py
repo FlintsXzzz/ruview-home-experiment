@@ -58,7 +58,6 @@ class TestDetectionLatency(unittest.TestCase):
 
 class TestEvaluate(unittest.TestCase):
     def test_passing_scenario(self):
-        events = [(0.0, False), (100.0, True)]  # empty window 0-100 clean
         trials = [{"enter": 200.0, "exit": 300.0}]
         ev = [(0.0, False), (205.0, True), (290.0, False)]
         res = g2.evaluate(
