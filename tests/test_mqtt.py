@@ -55,31 +55,35 @@ class WireEncodingTests(unittest.TestCase):
 
 
 class _FakeBroker(threading.Thread):
-    """Accepts one client, acknowledges CONNECT, records what it sends."""
+    """Accepts clients, acknowledges CONNECT, records what they send."""
 
-    def __init__(self):
+    def __init__(self, accepts: int = 1):
         super().__init__(daemon=True)
+        self.accepts = accepts
+        self.accepted = 0
         self.srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self.srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.srv.bind(("127.0.0.1", 0))
-        self.srv.listen(1)
+        self.srv.listen(2)
         self.port = self.srv.getsockname()[1]
         self.received = bytearray()
         self._done = threading.Event()
 
     def run(self):
         try:
-            conn, _ = self.srv.accept()
-            conn.settimeout(5)
-            conn.sendall(b"\x20\x02\x00\x00")  # CONNACK
-            while True:
-                data = conn.recv(4096)
-                if not data:
-                    break
-                self.received.extend(data)
-                if data[:1] == b"\xe0":        # DISCONNECT
-                    break
-            conn.close()
+            for _ in range(self.accepts):
+                conn, _ = self.srv.accept()
+                self.accepted += 1
+                conn.settimeout(5)
+                conn.sendall(b"\x20\x02\x00\x00")  # CONNACK
+                while True:
+                    data = conn.recv(4096)
+                    if not data:
+                        break
+                    self.received.extend(data)
+                    if data[:1] == b"\xe0":        # DISCONNECT
+                        break
+                conn.close()
         except OSError:
             pass
         finally:
@@ -122,6 +126,35 @@ class MqttClientTests(unittest.TestCase):
         client = MqttClient("127.0.0.1", port, timeout=0.5)
         self.assertFalse(client.connect())
         self.assertFalse(client.publish("x", "y"))
+
+    def test_reconnects_after_a_dropped_connection(self):
+        broker = _FakeBroker(accepts=2)
+        broker.start()
+        client = MqttClient("127.0.0.1", broker.port, timeout=1.0)
+        client.reconnect_interval = 0.0
+        try:
+            self.assertTrue(client.connect())
+            self.assertTrue(client.publish("t", "1"))
+            # Simulate the broker dropping the socket.
+            with client._lock:
+                client._sock.close()
+                client._sock = None
+            client.connected = False
+            self.assertTrue(client.publish("t", "2"))  # heals itself
+        finally:
+            client.close()
+            broker.wait()
+            broker.close()
+        self.assertGreaterEqual(broker.accepted, 2)
+
+    def test_reconnect_is_rate_limited(self):
+        client = MqttClient("127.0.0.1", 1, timeout=0.1)
+        client.reconnect_interval = 3600.0
+        calls = []
+        client.connect = lambda: (calls.append(1), False)[1]
+        self.assertFalse(client.publish("x", "y"))
+        self.assertFalse(client.publish("x", "y"))
+        self.assertEqual(len(calls), 1)  # second attempt is suppressed
 
 
 class _FakeClient:

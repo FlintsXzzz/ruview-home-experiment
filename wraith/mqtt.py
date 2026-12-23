@@ -103,6 +103,8 @@ class MqttClient:
         self.timeout = timeout
         self.connected = False
         self.published = 0
+        self.reconnect_interval = 5.0
+        self._last_attempt = -1e9
         self._sock: Optional[socket.socket] = None
         self._lock = threading.Lock()
 
@@ -125,7 +127,24 @@ class MqttClient:
             self.connected = True
         return True
 
+    def ensure_connected(self) -> bool:
+        """Reconnect at most once per ``reconnect_interval`` seconds.
+
+        Called from publish so a broker restart heals by itself instead of
+        silently dropping every later message.
+        """
+        if self.connected:
+            return True
+        now = time.monotonic()
+        with self._lock:
+            if now - self._last_attempt < self.reconnect_interval:
+                return False
+            self._last_attempt = now
+        return self.connect()
+
     def publish(self, topic: str, payload, retain: bool = False) -> bool:
+        if not self.connected:
+            self.ensure_connected()
         with self._lock:
             if self._sock is None:
                 return False

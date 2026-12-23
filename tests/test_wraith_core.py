@@ -273,6 +273,29 @@ SSID 2 : Sasiad:5G
         self.assertEqual(nets["11:22:33:44:55:66"], (50.0, "Sasiad:5G"))
 
 
+    def test_netsh_fallback_reads_a_sample_end_to_end(self):
+        iface = ("Nazwa : Wi-Fi\nStan : połączono\n"
+                 "Identyfikator SSID : DomowyRouter\n"
+                 "Identyfikator BSSID : aa:bb:cc:dd:ee:01\nSygnał : 84%\n")
+        nets = ("SSID 1 : DomowyRouter\n"
+                "    BSSID 1 : aa:bb:cc:dd:ee:01\n"
+                "         Sygnał : 80%\n"
+                "SSID 2 : Sasiad:5G\n"
+                "    BSSID 1 : 11:22:33:44:55:66\n"
+                "         Sygnał : 50%\n")
+        b = WindowsBackend()
+        b._mode = "netsh"
+        b._wlan = None
+        with mock.patch("wraith.capture.windows._run",
+                        side_effect=[iface, nets]):
+            s = b.read()
+        self.assertIsNotNone(s)
+        self.assertEqual(s.primary, "AA:BB:CC:DD:EE:01")
+        self.assertAlmostEqual(s.links["AA:BB:CC:DD:EE:01"], 84 / 2 - 100)
+        self.assertIn("11:22:33:44:55:66", s.links)
+        self.assertEqual(s.ssids["11:22:33:44:55:66"], "Sasiad:5G")
+
+
 class LinuxAndBackendSelectionTests(unittest.TestCase):
     def test_nmcli_parses_leading_space_neighbors_and_colon_ssids(self):
         sample_nmcli = "\n".join([
