@@ -67,7 +67,17 @@ def read_npy(path):
 
     Supports v1/v2/v3 headers, C-ordered numeric arrays of 1 or 2 dimensions.
     Rejects object/structured dtypes and Fortran order instead of guessing.
+    Any malformed input raises ValueError (never a struct/Unicode error).
     """
+    try:
+        return _read_npy(path)
+    except ValueError:
+        raise
+    except (struct.error, UnicodeDecodeError, IndexError, OverflowError) as exc:
+        raise ValueError(f"malformed .npy file: {exc}") from exc
+
+
+def _read_npy(path):
     raw = Path(path).read_bytes()
     if raw[:6] != b"\x93NUMPY":
         raise ValueError("not a .npy file")
@@ -180,6 +190,16 @@ def read_mat(path):
     cells, character arrays and N-D (N>2) arrays are rejected with a clear
     message instead of being reinterpreted.
     """
+    try:
+        return _read_mat(path)
+    except ValueError:
+        raise
+    except (struct.error, UnicodeDecodeError, IndexError, zlib.error,
+            OverflowError) as exc:
+        raise ValueError(f"malformed .mat file: {exc}") from exc
+
+
+def _read_mat(path):
     raw = Path(path).read_bytes()
     if len(raw) < 128 or raw[:6] != b"MATLAB":
         raise ValueError("not a MATLAB v5 .mat file")
