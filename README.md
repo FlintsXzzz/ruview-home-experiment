@@ -1,4 +1,6 @@
-# ruview-home-experiment
+# Wraith
+
+**No-hardware WiFi sensing for the home** - presence, motion and, when genuine CSI is available, breathing-band analysis from the WiFi your laptop already has. Wraith is the sensing app in this repo; the original RuView-CSI hardware experiment is preserved below as the optional hardware lane.
 
 [![tests](https://github.com/FlintsXzzz/ruview-home-experiment/actions/workflows/tests.yml/badge.svg)](https://github.com/FlintsXzzz/ruview-home-experiment/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -15,6 +17,32 @@ against explicit pass criteria, instead of trusting README numbers.
 Upstream project: https://github.com/ruvnet/RuView (MIT). This repo does not
 fork it; RuView is used as-is (Docker image + versioned firmware bundles),
 pinned by digest/checksum for reproducibility.
+
+Upstream project: https://github.com/ruvnet/RuView (MIT). This repo does not
+fork it; RuView is used as-is (Docker image + versioned firmware bundles),
+pinned by digest/checksum for reproducibility.
+
+## Wraith quickstart (no hardware)
+
+```bash
+python3 -m wraith                    # live from this laptop's WiFi (RSSI)
+python3 -m wraith --simulate         # no radio: physics simulator
+python3 -m wraith --csi-demo         # scripted CSI preview [synthetic]
+python3 -m wraith --csi-file csi.jsonl --csi-follow   # genuine CSI rows
+python3 -m wraith --doctor           # what this machine can sense
+```
+
+Dashboard at <http://localhost:8731>. Laptop WiFi gives RSSI everywhere;
+the CSI tier (breathing band, spectrum, subcarrier selection) runs only on
+genuine CSI - from a supported NIC, a recorded dataset, or another host via
+`--csi-udp` - and stays locked otherwise. No ESP32 required.
+Full guide: [docs/wraith.md](docs/wraith.md).
+
+## Hardware lane: the RuView home experiment
+
+The original experiment this repo was built around: does RuView WiFi-CSI
+sensing actually work in a real room, measured against explicit gates? It
+remains here, fully documented, as the optional hardware lane.
 
 ## Status
 
@@ -135,6 +163,7 @@ cross-room failures to domain shift. Standards status (802.11bf-2025,
 
 | Doc | Read when |
 |---|---|
+| [Wraith (no hardware)](docs/wraith.md) | Running WiFi sensing on your laptop |
 | [DIY build](docs/diy-build.md) | Building/flashing your first node |
 | [Architecture](docs/architecture.md) | Understanding data flow & failure modes |
 | [Landscape](docs/landscape.md) | Choosing between RuView and alternatives |
@@ -150,6 +179,8 @@ cross-room failures to domain shift. Standards status (802.11bf-2025,
 
 ## Layout
 
+- `wraith/` — the no-hardware sensing app (RSSI capture backends, DSP, CSI
+  analytics, dashboard, SQLite, metrics/export/webhooks). `python3 -m wraith`.
 - `PLAN.md` — the full weekend protocol: buy list, one-node-first flashing,
   calibration, G1–G4 measurements, Home Assistant step, decision tree
   (including when to pivot to mmWave presence/vitals sensors).

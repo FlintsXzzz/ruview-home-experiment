@@ -18,3 +18,8 @@ episodes*.json
 __pycache__/
 *.pyc
 .DS_Store
+
+# Build artifacts
+build/
+dist/
+*.egg-info/

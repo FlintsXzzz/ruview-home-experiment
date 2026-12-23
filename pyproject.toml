@@ -1,14 +1,23 @@
 [project]
 name = "ruview-home-experiment"
-version = "0.1.2"
-description = "DIY ESP32 WiFi-CSI spatial sensing on a home router: receiver, gate evaluators, evidence loop"
+version = "0.2.0"
+description = "Wraith: no-hardware WiFi sensing for the home (RSSI everywhere, genuine CSI when available) plus the RuView-CSI hardware experiment harness"
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"
 dependencies = []
 
+[project.scripts]
+wraith = "wraith.cli:main"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.setuptools]
+packages = ["wraith", "wraith.capture"]
+
+[tool.setuptools.package-data]
+wraith = ["web/*.html"]
 
 [build-system]
 requires = ["setuptools>=61"]
