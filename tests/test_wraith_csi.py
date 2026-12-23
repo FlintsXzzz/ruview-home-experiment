@@ -157,6 +157,21 @@ class AnalyzerTests(unittest.TestCase):
         self.assertFalse(an.snapshot().active)
         self.assertFalse(an.push({"bad": "row"}).active)
 
+    def test_high_rate_breathing_uses_a_duration_window(self):
+        # At 62.5 Hz the old 256-sample default was only 4 s - below the 8 s
+        # breathing minimum - so breathing could never lock on real CSI.
+        an = CsiAnalyzer()  # default capacity
+        fs = 62.5
+        for i in range(800):
+            t = i / fs
+            breath = math.sin(2 * math.pi * 0.25 * t)
+            an.push({"ts": t,
+                     "amplitudes": [20 + 2 * breath + 0.1 * math.sin(j)
+                                    for j in range(24)]})
+        snap = an.snapshot()
+        self.assertAlmostEqual(snap.breathing_bpm, 15.0, delta=3.0)
+        self.assertGreater(snap.breathing_conf, 0.0)
+
     def test_engine_snapshot_carries_csi(self):
         eng = SensingEngine(select_backend("simulate"), calibrate_seconds=0.0,
                             csi_source=DemoCsiSource(seed=2))
