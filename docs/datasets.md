@@ -15,10 +15,11 @@ CSI analytics with no ESP32 and no radio.
 
 | Format | How | Notes |
 |---|---|---|
-| `jsonl` | one object per line | native; malformed lines are skipped |
+| `jsonl` | one object per line | native; malformed lines are skipped (`--strict` fails) |
 | `json` | list of objects, or `{"frames": [...]}` | wrapper keys `frames`/`rows`/`data` |
 | `csv` | header row | Excel-style quoting; lists in a cell like `"1 2 3"` |
 | `npy` | NumPy `.npy` v1/v2/v3 | pure-Python reader: C-order numeric 1-D/2-D arrays (float/int). Fortran order and object dtypes are rejected, not guessed. |
+| `mat` | MATLAB v5 `.mat` | pure-Python reader for numeric 1-D/2-D matrices, including zlib-compressed elements. Pick a variable with `--mat-key`, transpose a column vector with `--mat-transpose`. 3-D+ arrays are rejected. |
 
 ## Column mapping
 
@@ -35,17 +36,21 @@ recipe below; it never pretends to parse a native container.
 
 ## Per-dataset recipes
 
-Dataset-native containers (`.mat`, `.pcap`, proprietary binaries) are
-converted **once with the dataset's own tooling** - this repo does not guess
-private layouts.
+Dataset-native containers are converted **once with the dataset's own
+tooling** where needed - this repo never guesses a private layout.
 
-| Dataset | Recipe |
-|---|---|
-| **MM-Fi** (NeurIPS 2023) | WiFi CSI ships as MATLAB arrays from the Atheros tool. Export amplitude/phase to `.npy` with the dataset's scripts, then `--format npy --fs <documented rate> --dataset mm-fi`. |
-| **Exposing the CSI** (Cominelli et al.) | Wi-Fi 6 CSI release; export frames to JSONL/CSV using their tooling, then import. |
-| **Widar 3.0** | CSI/BVP in `.mat`; export the amplitude matrix to `.npy`, pass the documented rate. |
-| **UT-HAR** | CSI `.mat` + activity labels; export to `.npy` and join the labels through a CSV (`--label-col`). |
-| **SignFi** | One `.mat` per gesture; export each and import with `--label <gesture>`. |
+| Dataset | Verified format | Recipe |
+|---|---|---|
+| **MM-Fi** (NeurIPS 2023, [arXiv 2305.10345](https://arxiv.org/abs/2305.10345)) | `E{01-04}/S{01-40}/A{01-27}/wifi-csi/frame*.mat`, MATLAB v5, key `CSIamp` (3-D); labels come from the directory names, no timestamps | Export a 2-D slice of `CSIamp` to `.npy`/`.mat` with the MMFi toolbox, then `--format npy --fs <documented rate> --dataset mm-fi --label-col ...` (or import the `.mat` directly if it is 1-D/2-D) |
+| **Exposing the CSI** (Cominelli et al., [arXiv 2302.00992](https://arxiv.org/abs/2302.00992)) | Zenodo records S1-S7, CC-BY-4.0; raw traces are Python pickle, processed output is HDF5 | Run their SHARP pipeline first, then export a table to CSV/JSONL and import |
+| **Widar 3.0** | `.mat` CSI + BVP annotations (format unverified against a primary source) | Export the amplitude matrix to `.npy`, pass the documented rate |
+| **UT-HAR** | `.zip` mirror only; format unverified | Verify the archive, export to CSV/NPY, then import |
+| **SignFi** (IMWUT 2018, [DOI](https://doi.org/10.1145/3191755)) | `dataset_lab_276_dl.mat` etc., MATLAB v5, variable `csid_lab` of shape (200, 30, 3, 5520); `sign_labels.csv` has the 276 labels; restricted terms of use | Slice to a 2-D frame matrix, import with `--format mat --mat-key csid_lab`, join labels from the CSV |
+
+`.mat` import reads MATLAB v5 numeric matrices (1-D/2-D), including
+zlib-compressed elements. Higher-dimensional arrays are rejected with a clear
+message rather than reshaped by guesswork - slice them with the dataset's own
+code first.
 
 Always pass the rate the dataset documents (`--fs`); the Nyquist guard
 (`scripts/nyquist.py`) tells you whether that rate can support the claim you

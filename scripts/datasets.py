@@ -31,6 +31,7 @@ import math
 import re
 import struct
 import sys
+import zlib
 from pathlib import Path
 
 #: Provenance labels only: each is a documented conversion recipe, never a
@@ -100,6 +101,95 @@ def read_npy(path):
         return [list(flat)]
     cols = shape[1]
     return [list(flat[i * cols:(i + 1) * cols]) for i in range(shape[0])]
+
+
+# --------------------------------------------------------------------------
+# MATLAB v5 .mat reader (numeric matrices only)
+# --------------------------------------------------------------------------
+_MAT_CLASS = {6: "double", 7: "single", 8: "int8", 9: "uint8", 10: "int16",
+              11: "uint16", 12: "int32", 13: "uint32", 14: "int64", 15: "uint64"}
+_MAT_STRUCT = {"double": "d", "single": "f", "int8": "b", "uint8": "B",
+               "int16": "h", "uint16": "H", "int32": "i", "uint32": "I",
+               "int64": "q", "uint64": "Q"}
+
+
+def _mat_elements(raw, endian):
+    """Yield (type, payload) data elements from a MAT v5 stream."""
+    pos, n = 0, len(raw)
+    while pos + 8 <= n:
+        word = struct.unpack(endian + "I", raw[pos:pos + 4])[0]
+        if word >> 16:  # small data element: size packed in the high half
+            mtype, msize = word & 0xFFFF, word >> 16
+            payload = raw[pos + 4:pos + 4 + msize]
+            pos += 8
+        else:
+            mtype = word
+            msize = struct.unpack(endian + "I", raw[pos + 4:pos + 8])[0]
+            pos += 8
+            payload = raw[pos:pos + msize]
+            pos = (pos + msize + 7) & ~7  # elements are 8-byte aligned
+        if mtype == 15:  # miCOMPRESSED
+            try:
+                yield from _mat_elements(zlib.decompress(payload), endian)
+            except zlib.error:
+                continue
+        else:
+            yield mtype, payload
+
+
+def _mat_matrix(payload, endian):
+    """Parse one miMATRIX payload -> (name, 2-D list of numbers)."""
+    els = list(_mat_elements(payload, endian))
+    if len(els) < 4:
+        raise ValueError("truncated MAT matrix")
+    _flags_t, flags = els[0]
+    klass = struct.unpack(endian + "I", flags[4:8])[0] if len(flags) >= 8 else 6
+    _dims_t, dims_raw = els[1]
+    dims = struct.unpack(endian + "i" * (len(dims_raw) // 4), dims_raw)
+    _name_t, name_raw = els[2]
+    name = name_raw.decode("latin1").strip("\x00")
+    _data_t, data = els[3]
+    label = _MAT_CLASS.get(klass)
+    if label is None:
+        raise ValueError(f"unsupported MAT class {klass} for variable {name!r}")
+    code = _MAT_STRUCT[label]
+    step = struct.calcsize(endian + code)
+    count = math.prod(dims) if dims else 0
+    if len(data) < count * step:
+        raise ValueError(f"truncated data for MAT variable {name!r}")
+    values = struct.unpack(endian + code * count, data[:count * step])
+    if len(dims) <= 1:
+        return name, [list(values)]
+    if len(dims) == 2:
+        r, c = dims
+        # MATLAB stores matrices column-major.
+        return name, [[values[r * j + i] for j in range(c)] for i in range(r)]
+    raise ValueError(
+        f"MAT variable {name!r} is {len(dims)}-D; export a 2-D slice with the "
+        f"dataset's own tooling first")
+
+
+def read_mat(path):
+    """Read a MATLAB v5 file -> {variable name: 2-D list of numbers}.
+
+    Supports numeric real matrices and zlib-compressed elements. Structs,
+    cells, character arrays and N-D (N>2) arrays are rejected with a clear
+    message instead of being reinterpreted.
+    """
+    raw = Path(path).read_bytes()
+    if len(raw) < 128 or raw[:6] != b"MATLAB":
+        raise ValueError("not a MATLAB v5 .mat file")
+    endian = ">" if raw[126:128] == b"MI" else "<"
+    version = struct.unpack(endian + "H", raw[124:126])[0]
+    if version != 0x0100:
+        raise ValueError("only MAT v5 files are supported")
+    out = {}
+    for mtype, payload in _mat_elements(raw[128:], endian):
+        if mtype != 14:  # miMATRIX
+            continue
+        name, matrix = _mat_matrix(payload, endian)
+        out[name] = matrix
+    return out
 
 
 def _num(value):
@@ -202,7 +292,25 @@ def _iter_npy(path):
         yield {"amplitudes": amps}
 
 
-def load_rows(path, fmt, strict=False):
+def _iter_mat(path, key=None, transpose=False):
+    data = read_mat(path)
+    if key is not None:
+        if key not in data:
+            raise ValueError(
+                f"MAT variable {key!r} not found; available: {sorted(data)}")
+        matrix = data[key]
+    else:
+        matrix = next((m for m in data.values() if m and len(m[0]) >= 2), None)
+        if matrix is None:
+            raise ValueError(
+                "no numeric 2-D MAT variable with >=2 columns; pass --mat-key")
+    if transpose:
+        matrix = [list(col) for col in zip(*matrix)]
+    for row in matrix:
+        yield {"amplitudes": [float(v) for v in row]}
+
+
+def load_rows(path, fmt, strict=False, mat_key=None, mat_transpose=False):
     """Yield raw mappings from one file, whatever its format."""
     if fmt == "jsonl":
         return _iter_jsonl(path, strict=strict)
@@ -212,13 +320,16 @@ def load_rows(path, fmt, strict=False):
         return _iter_csv(path)
     if fmt == "npy":
         return _iter_npy(path)
+    if fmt == "mat":
+        return _iter_mat(path, key=mat_key, transpose=mat_transpose)
     raise ValueError(f"unknown format {fmt!r}")
 
 
 def convert(path, fmt, amp_col="amplitudes", phase_col="phases", ts_col="ts",
             rssi_col="rssi", label_col=None, node_col="node_id",
             amp_prefix="amp_", fs=None, default_label=None, dataset=None,
-            limit=None, strict=False, stats=None):
+            limit=None, strict=False, stats=None, mat_key=None,
+            mat_transpose=False):
     """Convert one file into canonical rows.
 
     ``ts`` is taken from the row when present; otherwise a timeline is
@@ -229,7 +340,8 @@ def convert(path, fmt, amp_col="amplitudes", phase_col="phases", ts_col="ts",
     stats.update({"read": 0, "kept": 0, "skipped": 0})
     rows = []
     t0 = None
-    for obj in load_rows(path, fmt, strict=strict):
+    for obj in load_rows(path, fmt, strict=strict, mat_key=mat_key,
+                         mat_transpose=mat_transpose):
         stats["read"] += 1
         row = _row_from_mapping(obj, amp_col, phase_col, ts_col, rssi_col,
                                 label_col, node_col, amp_prefix, fs,
@@ -256,7 +368,8 @@ def convert(path, fmt, amp_col="amplitudes", phase_col="phases", ts_col="ts",
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--input", required=True, help="file to read")
-    ap.add_argument("--format", required=True, choices=["jsonl", "json", "csv", "npy"])
+    ap.add_argument("--format", required=True,
+                    choices=["jsonl", "json", "csv", "npy", "mat"])
     ap.add_argument("--dataset", default=None, help="provenance label (see DATASETS)")
     ap.add_argument("--out", default=None, help="output JSONL (default: stdout)")
     ap.add_argument("--fs", type=float, default=None,
@@ -273,6 +386,10 @@ def main(argv=None) -> int:
     ap.add_argument("--label", default=None, help="label for every row")
     ap.add_argument("--strict", action="store_true",
                     help="fail on malformed input instead of skipping it")
+    ap.add_argument("--mat-key", default=None,
+                    help="MAT variable to read (default: first 2-D numeric one)")
+    ap.add_argument("--mat-transpose", action="store_true",
+                    help="transpose the MAT matrix (column vector -> one row)")
     args = ap.parse_args(argv)
 
     if args.dataset and args.dataset not in DATASETS:
@@ -293,7 +410,8 @@ def main(argv=None) -> int:
             rssi_col=args.rssi_col, label_col=args.label_col,
             node_col=args.node_col, amp_prefix=args.amp_prefix,
             fs=args.fs, default_label=args.label, dataset=args.dataset,
-            limit=args.limit, strict=args.strict, stats=stats)
+            limit=args.limit, strict=args.strict, stats=stats,
+            mat_key=args.mat_key, mat_transpose=args.mat_transpose)
     except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

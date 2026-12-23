@@ -5,6 +5,7 @@ import struct
 import sys
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -24,6 +25,30 @@ def write_npy(path, values, shape, descr="<f4", fortran=False):
     Path(path).write_bytes(
         b"\x93NUMPY\x01\x00" + struct.pack("<H", len(header))
         + header.encode("latin1") + data)
+
+
+def _mat_el(mtype, payload, endian="<"):
+    pad = (-len(payload)) % 8
+    return struct.pack(endian + "II", mtype, len(payload)) + payload + b"\x00" * pad
+
+
+def write_mat(path, name, rows, endian="<", compressed=False):
+    """Write a tiny MAT v5 file by hand (spec bytes, not via the reader)."""
+    r, c = len(rows), len(rows[0])
+    flat = [rows[i][j] for j in range(c) for i in range(r)]  # MATLAB: column-major
+    body = (
+        _mat_el(6, struct.pack(endian + "II", 0, 6), endian)          # flags, class double
+        + _mat_el(5, struct.pack(endian + "ii", r, c), endian)        # dims
+        + _mat_el(1, name.encode(), endian)                           # name
+        + _mat_el(9, struct.pack(endian + "d" * len(flat), *flat), endian)  # data
+    )
+    element = _mat_el(14, body, endian)
+    if compressed:
+        element = _mat_el(15, zlib.compress(element), endian)
+    header = b"MATLAB 5.0 MAT-file, hand-built test fixture".ljust(116) \
+        + b"\x00" * 8 + struct.pack(endian + "H", 0x0100) \
+        + (b"IM" if endian == "<" else b"MI")
+    Path(path).write_bytes(header + element)
 
 
 class NpyReaderTests(unittest.TestCase):
@@ -167,6 +192,50 @@ class ConvertTests(unittest.TestCase):
     def test_unknown_dataset_exits_2(self):
         self.assertEqual(datasets.main(
             ["--input", "x", "--format", "jsonl", "--dataset", "nope"]), 2)
+
+
+class MatReaderTests(unittest.TestCase):
+    def test_reads_2d_matrix_column_major(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "a.mat"
+            write_mat(p, "CSIamp", [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])
+            data = datasets.read_mat(p)
+            self.assertEqual(data["CSIamp"], [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])
+
+    def test_reads_compressed_and_big_endian(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "b.mat"
+            write_mat(p, "x", [[1.5], [2.5]], compressed=True)
+            self.assertEqual(datasets.read_mat(p)["x"], [[1.5], [2.5]])
+            p2 = Path(td) / "c.mat"
+            write_mat(p2, "y", [[7.0, 8.0]], endian=">")
+            self.assertEqual(datasets.read_mat(p2)["y"], [[7.0, 8.0]])
+
+    def test_iter_mat_key_and_transpose(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "d.mat"
+            write_mat(p, "v", [[1.0], [2.0], [3.0]])
+            rows = list(datasets._iter_mat(p, key="v", transpose=True))
+            self.assertEqual(rows, [{"amplitudes": [1.0, 2.0, 3.0]}])
+            with self.assertRaises(ValueError):
+                list(datasets._iter_mat(p, key="nope"))
+
+    def test_rejects_non_mat_and_higher_dim(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "e.mat"
+            p.write_bytes(b"not a mat file at all")
+            with self.assertRaises(ValueError):
+                datasets.read_mat(p)
+
+            body = (_mat_el(6, struct.pack("<II", 0, 6))
+                    + _mat_el(5, struct.pack("<iii", 2, 2, 2))
+                    + _mat_el(1, b"z")
+                    + _mat_el(9, struct.pack("<8d", *range(8))))
+            header = (b"MATLAB 5.0".ljust(116) + b"\x00" * 8
+                      + struct.pack("<H", 0x0100) + b"IM")
+            p.write_bytes(header + _mat_el(14, body))
+            with self.assertRaises(ValueError):
+                datasets.read_mat(p)
 
 
 if __name__ == "__main__":
