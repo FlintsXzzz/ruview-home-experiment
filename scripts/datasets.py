@@ -152,7 +152,7 @@ def _mat_elements(raw, endian):
 
 
 def _mat_matrix(payload, endian):
-    """Parse one miMATRIX payload -> (name, 2-D list of numbers)."""
+    """Parse one miMATRIX payload -> (name, dims, flat values, column-major)."""
     els = list(_mat_elements(payload, endian))
     if len(els) < 4:
         raise ValueError("truncated MAT matrix")
@@ -172,23 +172,15 @@ def _mat_matrix(payload, endian):
     if len(data) < count * step:
         raise ValueError(f"truncated data for MAT variable {name!r}")
     values = struct.unpack(endian + code * count, data[:count * step])
-    if len(dims) <= 1:
-        return name, [list(values)]
-    if len(dims) == 2:
-        r, c = dims
-        # MATLAB stores matrices column-major.
-        return name, [[values[r * j + i] for j in range(c)] for i in range(r)]
-    raise ValueError(
-        f"MAT variable {name!r} is {len(dims)}-D; export a 2-D slice with the "
-        f"dataset's own tooling first")
+    return name, tuple(dims), list(values)
 
 
 def read_mat(path):
-    """Read a MATLAB v5 file -> {variable name: 2-D list of numbers}.
+    """Read a MATLAB v5 file -> {variable: (dims, flat values)}.
 
-    Supports numeric real matrices and zlib-compressed elements. Structs,
-    cells, character arrays and N-D (N>2) arrays are rejected with a clear
-    message instead of being reinterpreted.
+    Values are in MATLAB's native column-major order; use :func:`mat_2d` to get
+    rows. Supports numeric real matrices and zlib-compressed elements; structs,
+    cells and character arrays are skipped (they are not CSI).
     """
     try:
         return _read_mat(path)
@@ -211,9 +203,49 @@ def _read_mat(path):
     for mtype, payload in _mat_elements(raw[128:], endian):
         if mtype != 14:  # miMATRIX
             continue
-        name, matrix = _mat_matrix(payload, endian)
-        out[name] = matrix
+        try:
+            name, dims, values = _mat_matrix(payload, endian)
+        except ValueError:
+            continue  # struct/cell/char variable: not CSI
+        out[name] = (dims, values)
     return out
+
+
+def mat_2d(entry):
+    """(dims, flat) -> rows. Raises for arrays with more than two dimensions."""
+    dims, values = entry
+    if len(dims) <= 1:
+        return [list(values)]
+    if len(dims) == 2:
+        r, c = dims
+        return [[values[r * j + i] for j in range(c)] for i in range(r)]
+    raise ValueError(
+        f"MAT variable is {len(dims)}-D; pass --mat-slice AXIS,INDEX (or export "
+        f"a 2-D slice with the dataset's own tooling)")
+
+
+def mat_slice(dims, values, axis: int, index: int):
+    """Select one index along an axis of a column-major N-D array -> (dims, flat)."""
+    if not (0 <= axis < len(dims)):
+        raise ValueError(f"axis {axis} out of range for {len(dims)} dims")
+    if not (0 <= index < dims[axis]):
+        raise ValueError(f"index {index} out of range for axis {axis} "
+                         f"(size {dims[axis]})")
+    strides = [1]
+    for d in dims[:-1]:
+        strides.append(strides[-1] * d)
+    base = strides[axis] * index
+    new_dims = tuple(d for k, d in enumerate(dims) if k != axis)
+    count = math.prod(new_dims) if new_dims else 1
+    out = []
+    for lin in range(count):
+        rem, offset = lin, base
+        for k, d in enumerate(new_dims):
+            idx = rem % d
+            rem //= d
+            offset += idx * strides[k if k < axis else k + 1]
+        out.append(values[offset])
+    return new_dims, out
 
 
 def _num(value):
@@ -329,25 +361,39 @@ def _iter_npy(path):
         yield {"amplitudes": amps}
 
 
-def _iter_mat(path, key=None, transpose=False):
+def _iter_mat(path, key=None, transpose=False, slice_spec=None):
     data = read_mat(path)
     if key is not None:
         if key not in data:
             raise ValueError(
                 f"MAT variable {key!r} not found; available: {sorted(data)}")
-        matrix = data[key]
+        entry = data[key]
     else:
-        matrix = next((m for m in data.values() if m and len(m[0]) >= 2), None)
-        if matrix is None:
+        entry = next((e for e in data.values() if _is_2d(e)), None)
+        if entry is None:
             raise ValueError(
-                "no numeric 2-D MAT variable with >=2 columns; pass --mat-key")
+                "no numeric 2-D MAT variable; pass --mat-key (and --mat-slice)")
+    dims, values = entry
+    if len(dims) > 2:
+        if not slice_spec:
+            raise ValueError(
+                f"MAT variable is {len(dims)}-D {tuple(dims)}; pass "
+                f"--mat-slice AXIS,INDEX to select a plane")
+        dims, values = mat_slice(dims, values, slice_spec[0], slice_spec[1])
+    matrix = mat_2d((dims, values))
     if transpose:
         matrix = [list(col) for col in zip(*matrix)]
     for row in matrix:
         yield {"amplitudes": [float(v) for v in row]}
 
 
-def load_rows(path, fmt, strict=False, mat_key=None, mat_transpose=False):
+def _is_2d(entry) -> bool:
+    dims = entry[0]
+    return len(dims) <= 2 and (not dims or dims[-1] >= 2)
+
+
+def load_rows(path, fmt, strict=False, mat_key=None, mat_transpose=False,
+              mat_slice=None):
     """Yield raw mappings from one file, whatever its format."""
     if fmt == "jsonl":
         return _iter_jsonl(path, strict=strict)
@@ -358,7 +404,8 @@ def load_rows(path, fmt, strict=False, mat_key=None, mat_transpose=False):
     if fmt == "npy":
         return _iter_npy(path)
     if fmt == "mat":
-        return _iter_mat(path, key=mat_key, transpose=mat_transpose)
+        return _iter_mat(path, key=mat_key, transpose=mat_transpose,
+                         slice_spec=mat_slice)
     raise ValueError(f"unknown format {fmt!r}")
 
 
@@ -366,7 +413,8 @@ def convert(path, fmt, amp_col="amplitudes", phase_col="phases", ts_col="ts",
             rssi_col="rssi", label_col=None, node_col="node_id",
             amp_prefix="amp_", fs=None, default_label=None, dataset=None,
             limit=None, strict=False, stats=None, mat_key=None,
-            mat_transpose=False, real_prefix=None, imag_prefix=None):
+            mat_transpose=False, real_prefix=None, imag_prefix=None,
+            mat_slice=None):
     """Convert one file into canonical rows.
 
     ``ts`` is taken from the row when present; otherwise a timeline is
@@ -378,7 +426,7 @@ def convert(path, fmt, amp_col="amplitudes", phase_col="phases", ts_col="ts",
     rows = []
     t0 = None
     for obj in load_rows(path, fmt, strict=strict, mat_key=mat_key,
-                         mat_transpose=mat_transpose):
+                         mat_transpose=mat_transpose, mat_slice=mat_slice):
         stats["read"] += 1
         row = _row_from_mapping(obj, amp_col, phase_col, ts_col, rssi_col,
                                 label_col, node_col, amp_prefix, fs,
@@ -432,6 +480,8 @@ def main(argv=None) -> int:
                     help="MAT variable to read (default: first 2-D numeric one)")
     ap.add_argument("--mat-transpose", action="store_true",
                     help="transpose the MAT matrix (column vector -> one row)")
+    ap.add_argument("--mat-slice", default=None, metavar="AXIS,INDEX",
+                    help="select one plane of a 3-D+ MAT variable")
     args = ap.parse_args(argv)
 
     if args.dataset and args.dataset not in DATASETS:
@@ -444,6 +494,16 @@ def main(argv=None) -> int:
         print("error: --fs must be positive", file=sys.stderr)
         return 2
 
+    slice_spec = None
+    if args.mat_slice:
+        try:
+            axis_s, index_s = args.mat_slice.split(",", 1)
+            slice_spec = (int(axis_s), int(index_s))
+        except ValueError:
+            print("error: --mat-slice must be AXIS,INDEX (e.g. 2,0)",
+                  file=sys.stderr)
+            return 2
+
     try:
         stats = {}
         rows = convert(
@@ -454,6 +514,7 @@ def main(argv=None) -> int:
             fs=args.fs, default_label=args.label, dataset=args.dataset,
             limit=args.limit, strict=args.strict, stats=stats,
             mat_key=args.mat_key, mat_transpose=args.mat_transpose,
+            mat_slice=slice_spec,
             real_prefix=args.real_prefix, imag_prefix=args.imag_prefix)
     except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
