@@ -483,7 +483,9 @@ function updateCsi(c){
     return;
   }
   $('#csi-sc').textContent = c.subcarriers || '—';
-  $('#csi-fs').textContent = c.fs ? Number(c.fs).toFixed(1)+' Hz' : '—';
+  $('#csi-fs').textContent = c.fs
+    ? Number(c.fs).toFixed(1)+' Hz'+(c.nyquist_hz ? ' · Ny '+Number(c.nyquist_hz).toFixed(1) : '')
+    : '—';
   $('#csi-br').textContent = (c.breathing_conf||0) > 0.05
     ? Number(c.breathing_bpm).toFixed(0)+' bpm · '+Math.round(c.breathing_conf*100)+'%'
     : 'no lock';

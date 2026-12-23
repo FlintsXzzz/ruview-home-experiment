@@ -348,6 +348,7 @@ class CsiSnapshot:
     nodes: int = 0
     subcarriers: int = 0
     fs: float = 0.0
+    nyquist_hz: float = 0.0
     rows: int = 0
     motion: float = 0.0          # coefficient of variation of the track
     breathing_bpm: float = 0.0
@@ -482,6 +483,7 @@ class CsiAnalyzer:
             self._snap = CsiSnapshot(
                 active=True, source=self.source, synthetic=self.synthetic,
                 nodes=len(self.nodes), subcarriers=max_sc, fs=max_fs,
+                nyquist_hz=round(max_fs / 2.0, 2),
                 rows=self.rows, motion=round(max_motion, 4))
             return
 
@@ -495,6 +497,7 @@ class CsiAnalyzer:
         self._snap = CsiSnapshot(
             active=True, source=self.source, synthetic=self.synthetic,
             nodes=len(self.nodes), subcarriers=max_sc, fs=round(fs, 2),
+            nyquist_hz=round(fs / 2.0, 2),
             rows=self.rows, motion=round(max_motion, 4),
             breathing_bpm=round(bpm, 1), breathing_conf=round(conf, 2),
             doppler_hz=round(peak_hz, 2),

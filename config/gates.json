@@ -9,5 +9,8 @@
   "g2_hit_window_s": 10.0,
   "g2_min_duration_s": 0.0,
   "g2_fuse_min_nodes": 2,
-  "baseline_drift_max_pct": 25.0
+  "baseline_drift_max_pct": 25.0,
+  "breathing_band_hz": [0.1, 0.5],
+  "heart_band_hz": [0.8, 2.0],
+  "nyquist_safety": 0.9
 }

@@ -38,6 +38,15 @@ genuine CSI - from a supported NIC, a recorded dataset, or another host via
 `--csi-udp` - and stays locked otherwise. No ESP32 required.
 Full guide: [docs/wraith.md](docs/wraith.md).
 
+Host-side analysis toolkit (no radio needed):
+
+```bash
+python3 scripts/nyquist.py --fs 2.5 --config config/gates.json   # can this rate support the claim?
+python3 scripts/datasets.py --input frames.npy --format npy --fs 100 \
+    --dataset mm-fi --out frames.jsonl                            # public CSI -> replay rows
+python3 scripts/evaluate_pose.py --pred pred.jsonl --gt gt.jsonl  # MPJPE / PA-MPJPE, benchmark-only
+```
+
 ## Hardware lane: the RuView home experiment
 
 The original experiment this repo was built around: does RuView WiFi-CSI
@@ -164,6 +173,9 @@ cross-room failures to domain shift. Standards status (802.11bf-2025,
 | Doc | Read when |
 |---|---|
 | [Wraith (no hardware)](docs/wraith.md) | Running WiFi sensing on your laptop |
+| [Physics of sensing](docs/physics.md) | Wondering why a tier is locked |
+| [Datasets & replay](docs/datasets.md) | Reusing public CSI without any hardware |
+| [Research deep dive](docs/research/wifi-sensing-deep-dive-2026-12-23.md) | Checking the evidence behind a claim |
 | [DIY build](docs/diy-build.md) | Building/flashing your first node |
 | [Architecture](docs/architecture.md) | Understanding data flow & failure modes |
 | [Landscape](docs/landscape.md) | Choosing between RuView and alternatives |

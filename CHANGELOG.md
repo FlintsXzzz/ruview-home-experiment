@@ -5,6 +5,29 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added (physics & dataset toolkit, 2026-12-23)
+- `scripts/nyquist.py`: band-feasibility guard (`fs/2` with a configurable
+  safety margin) for breathing and heart-rate claims. `evaluate_g3.py --fs`
+  consumes it, and `config/gates.json` now carries the bands plus the safety
+  factor so the gate and the guard cannot disagree.
+- `scripts/datasets.py`: stdlib-only importer (JSONL / JSON / CSV / NPY with a
+  pure-Python `.npy` reader) that converts public CSI datasets into the
+  canonical replay rows. `--dataset` tags provenance and prints the documented
+  recipe; timestamps are only synthesized when `--fs` is given (never silently
+  from a row index); `--strict` fails instead of skipping malformed input;
+  per-run read/kept/skipped counts are reported. Per-dataset recipes in
+  `docs/datasets.md`.
+- `scripts/evaluate_pose.py`: MPJPE (raw and root-aligned) plus PA-MPJPE
+  (optimal scale/rotation/translation via Horn's quaternion method) and
+  per-joint errors for replayed pose predictions. Tagged `benchmark`-tier:
+  it scores predictions and is never evidence of live sensing.
+- `docs/physics.md`: wavelength, `c/2B` range resolution, Fresnel zones,
+  Doppler, Nyquist and antenna aperture, with what each implies for every
+  capability claim.
+- `docs/datasets.md`, `docs/research/wifi-sensing-deep-dive-2026-12-23.md`,
+  `CODE_OF_CONDUCT.md`.
+- Wraith's CSI snapshot exposes `nyquist_hz`, shown in the dashboard.
+
 ### Added (Wraith: the no-hardware sensing app)
 - `wraith/`: zero-dependency WiFi sensing app for the laptop you already own -
   live RSSI capture (Windows Native Wifi, Linux nmcli/iw, macOS airport/wdutil/
