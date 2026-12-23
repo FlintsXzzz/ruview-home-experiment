@@ -1,12 +1,12 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
-title: "RuView Home Experiment"
-abstract: "DIY ESP32 WiFi-CSI spatial sensing on a home router: ADR-018 receiver, G1/G2/G3 gate evaluators, and a proof-staged evidence loop for testing RuView claims in a real room."
+title: "Wraith WiFi Sensing"
+abstract: "No-hardware WiFi sensing for the home: laptop RSSI presence/motion everywhere, and a genuine-CSI analytics tier (phase sanitization, subcarrier selection, breathing-band estimation) when real CSI is available - plus the RuView-CSI hardware experiment harness, gate evaluators and proof-staged evidence loop."
 authors:
   - family-names: "Satya"
     given-names: "Faiz"
     alias: "FlintsXzzz"
-repository-code: "https://github.com/FlintsXzzz/ruview-home-experiment"
+repository-code: "https://github.com/FlintsXzzz/wraith-wifi-sensing"
 license: MIT
-version: 0.1.2
-date-released: 2026-12-14
+version: 0.2.0
+date-released: 2026-12-23
