@@ -457,8 +457,13 @@ class WindowsBackend(CaptureBackend):
                     s.ssids[key] = ssid
 
         for bssid, (dbm, ssid) in self._query_bss_list(guid).items():
-            # Keep the direct NDIS RSSI query as authoritative for primary AP
-            s.links.setdefault(bssid, dbm)
+            # Keep the direct NDIS RSSI query authoritative for the primary AP.
+            if bssid not in s.links:
+                s.links[bssid] = dbm
+                # The BSS list is WlanSvc's scan cache: it refreshes in jumps,
+                # which the DSP would read as huge motion. Mark it so fusion
+                # does not let it drive the room state.
+                s.cached.add(bssid)
             if ssid:
                 s.ssids.setdefault(bssid, ssid)
 

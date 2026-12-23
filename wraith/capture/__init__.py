@@ -68,7 +68,8 @@ class _FilteredBackend(CaptureBackend):
         if not links:
             return None
         return Sample(ts=s.ts, links=links, ssids=ssids,
-                      primary=primary, unit=s.unit)
+                      primary=primary, unit=s.unit,
+                      cached={k for k in getattr(s, "cached", set()) if k in links})
 
     def close(self) -> None:
         self._inner.close()

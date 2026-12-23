@@ -105,6 +105,9 @@ class LinuxBackend(CaptureBackend):
             s.ssids[bssid] = ssid
             if in_use == "*":
                 s.primary = bssid
+            else:
+                # nmcli lists scanned results: neighbours refresh in steps.
+                s.cached.add(bssid)
         return s if s.links else self._read_iw()
 
     def _read_iw(self) -> Optional[Sample]:

@@ -70,6 +70,21 @@ class FusionTests(unittest.TestCase):
         self.assertAlmostEqual(fused, 0.4)
         self.assertEqual(n, 0)
 
+    def test_scan_cached_links_cannot_drive_room_energy(self):
+        now = 1000.0
+        cached = _stat("AP", 0.95, last_seen=now)
+        cached.cached = True
+        links = {"AP": cached, "LIVE": _stat("LIVE", 0.05, last_seen=now)}
+        fused, n = fuse_energy(links, now=now)
+        self.assertAlmostEqual(fused, 0.05)
+        self.assertEqual(n, 2)
+
+    def test_cached_links_are_used_when_they_are_all_there_is(self):
+        now = 1000.0
+        only = _stat("AP", 0.6, last_seen=now)
+        only.cached = True
+        self.assertAlmostEqual(fuse_energy({"AP": only}, now=now)[0], 0.6)
+
 
 class AnomalyTests(unittest.TestCase):
     def test_alternating_spikes_do_not_accumulate(self):
@@ -113,6 +128,23 @@ class OnlyConnectedTests(unittest.TestCase):
         b = _FilteredBackend(self._NoPrimary())
         s = b.read()
         self.assertEqual(s.links, {"A": -50.0})
+
+    class _Cached(CaptureBackend):
+        name = "cached"
+        description = "cached"
+
+        def available(self):
+            return True
+
+        def read(self):
+            return Sample(ts=1.0, links={"A": -50.0, "B": -60.0},
+                          primary="A", cached={"B"})
+
+    def test_cached_flag_survives_filtering(self):
+        self.assertEqual(_FilteredBackend(self._Cached()).read().cached, {"B"})
+        self.assertEqual(
+            _FilteredBackend(self._Cached(), ignore_bssids=["B"]).read().cached,
+            set())
 
 
 class PingParsingTests(unittest.TestCase):
@@ -160,6 +192,9 @@ class MacOSScanTests(unittest.TestCase):
         self.assertEqual(s1.links["connected"], -55.0)
         self.assertEqual(s1.ssids["connected"], "MyNet")
         self.assertEqual(s2.links["Neighbor1"], -70.0)
+        # Neighbours are scan-cached; the connected AP is live.
+        self.assertNotIn("connected", s1.cached)
+        self.assertIn("Neighbor1", s2.cached)
 
 
 if __name__ == "__main__":

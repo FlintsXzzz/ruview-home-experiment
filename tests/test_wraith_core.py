@@ -208,6 +208,10 @@ class WindowsBackendTests(unittest.TestCase):
         self.assertEqual(s1.links["AA:BB:CC:11:22:33"], -54.0)
         self.assertEqual(s1.links["DE:AD:BE:EF:00:01"], -68.0)
         self.assertEqual(s1.ssids["DE:AD:BE:EF:00:01"], "NeighborMesh")
+        # Neighbours come from the scan cache and must be marked; the live
+        # connected AP must not be.
+        self.assertIn("DE:AD:BE:EF:00:01", s1.cached)
+        self.assertNotIn("AA:BB:CC:11:22:33", s1.cached)
         self.assertEqual(fake.scans, 1)
         self.assertEqual(fake.live_allocations, 0)
 
@@ -286,6 +290,8 @@ class LinuxAndBackendSelectionTests(unittest.TestCase):
         self.assertEqual(s.ssids["00:00:5E:00:53:01"], "My:Office:5G")
         self.assertIn("00:00:5E:00:53:02", s.links)
         self.assertIn("00:00:5E:00:53:03", s.links)
+        # Scanned rows are cached; the in-use AP is not.
+        self.assertEqual(s.cached, {"00:00:5E:00:53:02", "00:00:5E:00:53:03"})
 
     def test_universal_ignore_bssid_and_only_connected_filters(self):
         b = select_backend(

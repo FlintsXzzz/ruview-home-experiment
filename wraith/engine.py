@@ -256,6 +256,7 @@ class SensingEngine:
                 self.procs[bssid].stats.ssid = ssid
             self.procs[bssid].push(rssi, calibrating)
             self.procs[bssid].stats.last_seen = sample.ts
+            self.procs[bssid].stats.cached = bssid in getattr(sample, "cached", ())
 
         # Evict illuminators that vanished long ago so the link table stays
         # bounded over multi-day runs.
