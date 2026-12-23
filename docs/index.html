@@ -160,10 +160,25 @@ python3 -m wraith --doctor     # what this machine can sense</pre>
         <li><b>Gates, not claims:</b> G1 yield, G2 presence, G3 breathing with pre-registered criteria.</li>
         <li><b>Evidence tiers</b> on every statement: measured · heuristic · benchmark · synthetic · stub.</li>
         <li><b>Nyquist guard:</b> refuses a spectral claim the sample rate cannot support.</li>
-        <li><b>320 stdlib tests</b> across Ubuntu, macOS and Windows.</li>
+        <li><b>A stdlib test suite</b> run on Ubuntu, macOS and Windows.</li>
       </ul>
     </section>
   </div>
+
+  <section class="card glass" style="margin-bottom:22px">
+    <h3 class="eyebrow">Prior art, honestly</h3>
+    <table>
+      <tr><th>Project</th><th>Modality / hardware</th><th>Relation</th></tr>
+      <tr><td>RuView</td><td>WiFi CSI, ESP32 mesh</td><td>The big sibling; upstream claims contested</td></tr>
+      <tr><td>ESPectre</td><td>ESP32 CSI</td><td>Motion-only baseline; strong engineering docs</td></tr>
+      <tr><td>wifi-3d-fusion</td><td>CSI (Nexmon/ESP32)</td><td>3D pose research</td></tr>
+      <tr><td>CSIght</td><td>Flipper Zero + ESP32</td><td>Handheld CSI radar</td></tr>
+      <tr><td>Nexmon CSI / Intel 5300 / Atheros</td><td>Specific laptop NICs</td><td>The only genuine no-extra-hardware CSI</td></tr>
+      <tr><td><b>Wraith (this repo)</b></td><td>Laptop RSSI + any genuine CSI</td><td>No extra hardware; evidence-tiered</td></tr>
+    </table>
+    <p style="margin-top:12px">Full star-sorted survey in
+      <a href="https://github.com/FlintsXzzz/wraith-wifi-sensing/blob/main/docs/research/github-wifi-sensing-landscape-2026-12-23.md">docs/research</a>.</p>
+  </section>
 
   <footer>
     Local-only by design · no camera, microphone or wearable · MIT license<br>

@@ -55,3 +55,21 @@ stage: host); stages 1/4 need the node from docs/diy-build.md (target).
   card teaches more than any ESP32 pose demo currently published.
 - VS_DATASET (MIT): mmWave vitals with clinical reference recordings —
   the evidence bar for breathing/HR claims.
+
+## No-hardware branch (host only, nothing to buy)
+
+CSI is unavailable from most laptop WiFi cards, but you can still work with
+real CSI without buying anything:
+
+- **If your NIC exposes CSI:** Nexmon CSI
+  (https://github.com/seemoo-lab/nexmon_csi, Broadcom chips), Intel 5300
+  (https://github.com/dhalperi/linux-80211n-csitool-supplementary) or Atheros
+  (https://github.com/xieyaxiongfly/Atheros-CSI-Tool). Capture once, then
+  replay offline forever. Wraith reads Nexmon pcap: `--csi-nexmon file.pcap`.
+- **If it does not:** replay a public dataset through
+  `scripts/csi_receiver.py --replay` and `scripts/scope.py --replay`
+  (docs/datasets.md), and run `python3 -m wraith` for live RSSI sensing.
+- **Artifact:** one imported dataset run plus a `scripts/nyquist.py` check,
+  logged as `[benchmark]` - never `[measured]`.
+- Ecosystem survey for choosing tools:
+  [GitHub WiFi-sensing landscape](research/github-wifi-sensing-landscape-2026-12-23.md).

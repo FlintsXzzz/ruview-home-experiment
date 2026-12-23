@@ -178,6 +178,7 @@ cross-room failures to domain shift. Standards status (802.11bf-2025,
 | [Research deep dive](docs/research/wifi-sensing-deep-dive-2026-12-23.md) | Checking the evidence behind a claim |
 | [DIY build](docs/diy-build.md) | Building/flashing your first node |
 | [Architecture](docs/architecture.md) | Understanding data flow & failure modes |
+| [GitHub landscape](docs/research/github-wifi-sensing-landscape-2026-12-23.md) | Choosing tools from the ecosystem |
 | [Landscape](docs/landscape.md) | Choosing between RuView and alternatives |
 | [Privacy](docs/privacy.md) | Before running sensors in your home |
 | [Learning path](docs/learning-path.md) | Learning CSI from the ground up |

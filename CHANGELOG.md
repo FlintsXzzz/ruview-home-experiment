@@ -5,6 +5,22 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added (Nexmon pcap CSI + GitHub landscape, 2026-12-23)
+- `wraith/capture/nexmon.py` + `--csi-nexmon`/`--nexmon-chip`: read genuine
+  CSI from Nexmon classic-pcap captures (Ethernet, int16 chips such as
+  bcm4339/bcm43455c0). This is the real "CSI from a laptop NIC, no ESP32"
+  path; float-encoded chips are rejected instead of guessed. Format verified
+  against the MIT csiread implementation and reimplemented independently.
+- `tests/test_nexmon.py` (6 tests, hand-built pcap fixtures: int16 pairs,
+  metadata, endianness, nanosecond timestamps, pcapng/radiotap/float-chip
+  rejection, truncation).
+- `docs/research/github-wifi-sensing-landscape-2026-12-23.md`: universal
+  star-sorted GitHub survey of the WiFi-sensing ecosystem, with a compact
+  prior-art matrix (also on the Pages site).
+- `docs/learning-path.md`: a no-hardware branch (Nexmon/Intel 5300/Atheros,
+  dataset replay, Wraith) for readers with no node.
+- The Pages site no longer hardcodes a test count (it drifted twice).
+
 ### Added (integrations & tooling, 2026-12-23)
 - `wraith/mqtt.py`: dependency-free MQTT 3.1.1 publisher and Home Assistant
   discovery bridge (`--mqtt-host`, `--mqtt-user`, `--mqtt-password-file` or
