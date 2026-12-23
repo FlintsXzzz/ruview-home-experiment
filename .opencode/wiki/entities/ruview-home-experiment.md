@@ -1,11 +1,15 @@
 ---
-title: ruview-home-experiment (this repo)
-tags: [entity, experiment, wifi-csi, esp32]
-sourceRefs: [README.md, PLAN.md, docs/architecture.md, docs/diy-build.md, config/gates.json]
-lastReviewed: 2026-12-14
+title: wraith-wifi-sensing (this repo; formerly ruview-home-experiment)
+tags: [entity, experiment, wifi-csi, rssi, wraith]
+sourceRefs: [README.md, PLAN.md, docs/wraith.md, docs/architecture.md, docs/diy-build.md, config/gates.json]
+lastReviewed: 2026-12-23
 ---
 
-# ruview-home-experiment
+# wraith-wifi-sensing
+
+> Renamed 2026-12-23: the software is **Wraith**; the GitHub repo is
+> `wraith-wifi-sensing` (formerly `ruview-home-experiment`). Older log entries
+> keep the historical name.
 
 A measurement harness, not a product: flash cheap ESP32-S3 nodes, run them in
 one real room, and score RuView's presence/breathing claims against gates that

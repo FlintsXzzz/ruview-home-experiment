@@ -2,7 +2,7 @@
 
 **No-hardware WiFi sensing for the home** - presence, motion and, when genuine CSI is available, breathing-band analysis from the WiFi your laptop already has. Wraith is the sensing app in this repo; the original RuView-CSI hardware experiment is preserved below as the optional hardware lane.
 
-[![tests](https://github.com/FlintsXzzz/ruview-home-experiment/actions/workflows/tests.yml/badge.svg)](https://github.com/FlintsXzzz/ruview-home-experiment/actions/workflows/tests.yml)
+[![tests](https://github.com/FlintsXzzz/wraith-wifi-sensing/actions/workflows/tests.yml/badge.svg)](https://github.com/FlintsXzzz/wraith-wifi-sensing/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)
 [![Status: Step 0 done, hardware pending](https://img.shields.io/badge/status-Step%200%20done%2C%20hardware%20pending-orange.svg)](#status)
