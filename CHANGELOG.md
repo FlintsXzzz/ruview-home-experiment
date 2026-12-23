@@ -3,6 +3,34 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added (integrations & tooling, 2026-12-23)
+- `wraith/mqtt.py`: dependency-free MQTT 3.1.1 publisher and Home Assistant
+  discovery bridge (`--mqtt-host`, `--mqtt-user`, `--mqtt-password-file` or
+  `WRAITH_MQTT_PASSWORD`). QoS 0 only; state is throttled to 1 Hz and trimmed,
+  events are forwarded immediately. Credentials never appear on the command
+  line.
+- `site/index.html`: a self-contained project landing page, published with
+  GitHub Pages.
+- `scripts/bench.py`: throughput micro-benchmarks for the CSI analyzer, RSSI
+  DSP and Hampel filter (speed, never accuracy).
+- `tests/test_fuzz.py`: seeded fuzz/property tests for the row/CSV/MAT/NPY
+  parsers, the series helpers, the room-state enum and the metrics renderer.
+- `tests/test_sse_stress.py`: six concurrent SSE clients connect, read and
+  disconnect; listeners are released and the server keeps serving.
+- `.github/workflows/scheduled.yml`: weekly test + link-check health run.
+- `docs/releasing.md` and a CI `build` job that builds the wheel/sdist and
+  runs the installed `wraith` entry point.
+- `scripts/datasets.py`: I/Q column support (`--real-prefix`/`--imag-prefix`)
+  and a pure-Python MATLAB v5 `.mat` reader (numeric 1-D/2-D, zlib-compressed
+  elements, both endiannesses).
+- A first real-CSI validation run (Intel Wi-Fi CSI respiratory dataset,
+  CC-BY-4.0) that fixed three analytics bugs: the analysis window is now
+  duration-based, motion uses the max per-subcarrier RMS, and the phase term
+  measures temporal change with a warm-up gate. Details and the honest
+  negative results are in `docs/wraith.md`.
+
 ## [0.3.0] - 2026-12-23
 
 ### Added (physics & dataset toolkit, 2026-12-23)

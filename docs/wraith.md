@@ -60,6 +60,12 @@ imported with `scripts/datasets.py` (52 subcarriers, ~62 Hz, from `real-N`/
   correct direction - but the peaks overlap (0.0146 vs 0.0225) and breathing
   confidence stays around 0.1 for both.
 
+A third capture ("OneSitting") orders steady-state motion as expected - empty
+0.0095 < sitting 0.0123 < sitting+walking 0.0136 - but the breathing estimate
+returns the same ~6.6 bpm at ~0.1 confidence for empty and sitting, so it is
+not credible on this data. The dataset provides no ground-truth breathing
+rate, so further tuning would be unverifiable.
+
 The real recording exposed three bugs that synthetic fixtures missed, now
 fixed: a fixed sample-count window that was too short for the breathing band
 at high rates, a mean-over-subcarriers motion metric that cancels

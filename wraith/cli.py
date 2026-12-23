@@ -111,6 +111,15 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--webhook", action="append", default=[], metavar="URL",
                    help="POST transition/anomaly events to this http(s) URL "
                         "(repeatable)")
+    p.add_argument("--mqtt-host", default=None,
+                   help="MQTT broker host; enables Home Assistant discovery")
+    p.add_argument("--mqtt-port", type=int, default=1883)
+    p.add_argument("--mqtt-user", default=None)
+    p.add_argument("--mqtt-password-file", default=None, metavar="PATH",
+                   help="broker password file (or set WRAITH_MQTT_PASSWORD)")
+    p.add_argument("--mqtt-topic", default=None,
+                   help="base topic (default: wraith)")
+    p.add_argument("--mqtt-discovery-prefix", default="homeassistant")
     p.add_argument("--db", default="wraith.db", help="SQLite log path")
     p.add_argument("--no-store", action="store_true", help="disable logging")
     p.add_argument("--host", default="127.0.0.1")
@@ -192,6 +201,22 @@ def main(argv=None) -> int:
 
     store = None if args.no_store else Store(args.db)
     notifier = WebhookNotifier(args.webhook) if args.webhook else None
+    mqtt_bridge = None
+    if args.mqtt_host:
+        from .mqtt import HomeAssistantBridge, MqttClient, password_from
+        client = MqttClient(
+            args.mqtt_host, args.mqtt_port, username=args.mqtt_user,
+            password=password_from(args.mqtt_password_file))
+        if client.connect():
+            mqtt_bridge = HomeAssistantBridge(
+                client, topic=args.mqtt_topic,
+                discovery_prefix=args.mqtt_discovery_prefix,
+                version=__version__)
+            print(f"  mqtt            : {args.mqtt_host}:{args.mqtt_port} "
+                  f"(Home Assistant discovery on)")
+        else:
+            print(f"  ! mqtt: could not connect to {args.mqtt_host}:"
+                  f"{args.mqtt_port} - continuing without it", file=sys.stderr)
     engine = SensingEngine(
         backend=backend, store=store, interval=args.interval,
         calibrate_seconds=calibrate, state_cfg=StateConfig(),
@@ -201,6 +226,8 @@ def main(argv=None) -> int:
         csi_source=csi_source)
     if notifier:
         engine.add_listener(notifier)
+    if mqtt_bridge:
+        engine.add_listener(mqtt_bridge)
     engine.start()
 
     if args.headless:
@@ -208,6 +235,8 @@ def main(argv=None) -> int:
             return _headless_loop(engine, as_json=args.json)
         finally:
             engine.stop()
+            if mqtt_bridge:
+                mqtt_bridge.close()
             if notifier:
                 notifier.close()
             if store:
@@ -233,6 +262,8 @@ def main(argv=None) -> int:
         httpd.shutdown()
         httpd.server_close()
         engine.stop()
+        if mqtt_bridge:
+            mqtt_bridge.close()
         if notifier:
             notifier.close()
         if store:
