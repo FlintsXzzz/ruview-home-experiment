@@ -87,6 +87,24 @@ JSONL, one object per line (the schema `scripts/scope.py` and
 `amplitudes` is required (>= 2 values). `phases`, `rssi`, `node_id`, `seq` are
 optional and never invented when missing.
 
+## Measured on this laptop (2026-12-24)
+
+Host-side runs on Windows with the built-in WiFi adapter. They are
+`[measured]` for radio and process behavior, but still `[heuristic]` for
+accuracy - the detector is a motion heuristic.
+
+- **G2 empty-room half.** A 10-minute run before the scan-cache fix showed
+  **97.74% present** (FAIL; criterion <= 20%). An A/B run isolated the cause:
+  all APs 95.8% vs the live connected AP alone 1.2%. After scan-cached
+  neighbour APs were marked (they no longer drive room energy), the same
+  10-minute run read **0.26% present -> PASS**.
+- **60-minute soak.** 7,120 ticks, no crash, no stderr, memory flat at ~28 MB
+  (no leak), 9.26% present in an uncontrolled room, 6-16 visible APs, one
+  debounced anomaly, 2,993 logged samples and 8 transitions in SQLite.
+  Reproduce with `scripts/soak.py`.
+- **Not done:** the walk-in half of G2 (needs a person following the
+  two-terminal protocol) and any paced-breathing G3 with real CSI.
+
 ## What the CSI layer does
 
 1. **Phase sanitization** - unwrap, remove the linear slope across subcarriers

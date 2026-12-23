@@ -3,6 +3,19 @@
 All notable changes to this project are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added (measured results + soak runner, 2026-12-24)
+- `scripts/soak.py`: runs any command for a fixed time while sampling its
+  resident memory (psapi on Windows, `/proc` on Linux, `ps` on macOS), then
+  reports min/max/first/last/growth. Terminating a long-running monitor at the
+  deadline counts as success; a crash before it does not.
+- `tests/test_soak.py` (5 tests, short synthetic runs).
+- `docs/wraith.md` now records the measured host-side results: G2 empty-room
+  97.74% -> **0.26% PASS** after the scan-cache fix, and the 60-minute soak
+  (no leak, ~28 MB flat).
+- `docs/landscape.md` adds the Wraith row to the comparison matrix.
+
 ## [0.4.0] - 2026-12-24
 
 ### Added (G2 scorer for Wraith, 2026-12-24)- `scripts/g2_wraith.py`: joins a Wraith SQLite/JSONL state timeline with

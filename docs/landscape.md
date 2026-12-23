@@ -11,6 +11,7 @@ real hardware + artifact · **[heuristic]** DSP rule, accuracy unvalidated ·
 | Project | Modality | License / model | Senses (tier) | HA | Maturity |
 |---|---|---|---|---|---|
 | **RuView** (this project tests it) | WiFi CSI, ESP32 mesh | MIT + Cognitum Seed $257 presale | presence/motion [heuristic]; breathing [heuristic]; pose live [stub, 3% PCK]; MM-Fi pose [benchmark 82.69%] | MQTT (server) | Very active, beta, evidence contested |
+| **Wraith** (this repo, no-hardware lane) | WiFi RSSI everywhere + any genuine CSI (laptop NIC, file, UDP) | MIT, stdlib only | presence/motion [heuristic]; breathing band [heuristic, CSI only]; pose/HR/imaging locked | MQTT discovery | New; G2 empty half measured PASS, rest unvalidated |
 | **ESPectre** | WiFi CSI, ESP32 | GPL-3.0 (+commercial) | motion [measured: dataset+CI]; presence inferred | ESPHome/MQTT/Matter native | Mature FOSS baseline; motion-only by design |
 | **esp-csi** (Espressif) | WiFi CSI capture | Apache-2.0 | raw CSI + presence demo [measured] | via ESPectre glue | Vendor-maintained |
 | **CSIKit / ESP32-CSI-Tool** | CSI parse/capture | MIT | data plumbing [measured] | n/a | Maintained / stable-sleepy |
