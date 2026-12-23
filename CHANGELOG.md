@@ -5,6 +5,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added (G2 scorer for Wraith, 2026-12-24)
+- `scripts/g2_wraith.py`: joins a Wraith SQLite/JSONL state timeline with
+  pre-registered marker trials and scores G2 through the same
+  `evaluate_g2.evaluate` the CSI arm uses. `STILL` counts as present; the auto
+  empty window is clamped to covered data so an uncovered window reports
+  unknown instead of absent.
+- `tests/test_g2_wraith.py` (9 tests over synthetic timelines).
+- `docs/wraith.md`: the two-terminal G2 protocol.
+
 ### Fixed (scan-cached neighbour APs)
 - Neighbour access points whose RSSI comes from the OS scan cache (Windows
   BSS list, macOS neighbour scan, `nmcli` scanned rows) are now marked as

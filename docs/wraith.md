@@ -128,6 +128,27 @@ graph, never the physics, and the UI badges it.
 HTTP surface: `/` dashboard · `/api/state` · `/api/history` · `/api/stream`
 (SSE) · `/api/export` (CSV/JSON) · `/metrics` (Prometheus).
 
+## Measuring G2 in your room
+
+The empty-room half already has a measured result on Windows: **0.26% present
+over 10 minutes** after the scan-cache fix (criterion <= 20%). The walk-in half
+is a two-terminal protocol:
+
+```bash
+python3 -m wraith --calibrate 20             # terminal 1: sensing + SQLite log
+python3 scripts/marker.py trials.json enter  # terminal 2: walk in
+python3 scripts/marker.py trials.json exit   # ... stay ~10 s, walk out (x10)
+python3 scripts/g2_wraith.py --db wraith.db --trials trials.json
+```
+
+`g2_wraith.py` joins the logged state timeline with the pre-registered trials
+and reuses the same evaluator as the CSI arm (`evaluate_g2.evaluate`), so both
+arms are scored by identical code. `STILL` counts as present - a seated body
+is occupancy, and the empty-room half must not be flattered. The empty window
+defaults to the 10 minutes before the first walk-in (clamped to known data);
+pass `--empty START,END` to be explicit. Record trials *before* scoring: the
+marker file is append-only and prints its SHA-256 for the evidence log.
+
 ## Privacy
 
 Nothing leaves the machine. The SQLite log stores signal statistics and state
