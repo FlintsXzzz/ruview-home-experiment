@@ -5,6 +5,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added (two-antenna conjugate diagnostic, 2026-12-24)
+- `conjugate_ratio` is now wired into `CsiAnalyzer`: when two MIMO chains
+  share a timestamp and subcarrier count, `H1 * conj(H2)` cancels shared
+  CFO/SFO and the circular phase delta is reported as `conj_phase_rms` and
+  `conj_pairs` in the CSI snapshot / headless JSON. Diagnostic only; single-
+  chain streams report zero. Three new tests, including a CFO-cancellation
+  check.
+
 ### Added (measured results + soak runner, 2026-12-24)
 - `scripts/soak.py`: runs any command for a fixed time while sampling its
   resident memory (psapi on Windows, `/proc` on Linux, `ps` on macOS), then
