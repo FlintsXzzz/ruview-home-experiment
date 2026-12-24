@@ -492,8 +492,12 @@ function updateCsi(c){
     ? Number(c.breathing_bpm).toFixed(0)+' bpm · '+Math.round(c.breathing_conf*100)+'%'
     : 'no lock';
   $('#csi-dp').textContent = Number(c.doppler_hz||0).toFixed(2)+' Hz';
+  const conj = c.conj_pairs
+    ? ` Conjugate diagnostic (2-antenna): ${Number(c.conj_phase_rms).toFixed(3)} rad RMS over ${c.conj_pairs} pairs — CFO/SFO-cancelled, not a presence gate.`
+    : '';
   $('#csi-note').textContent = (c.synthetic ? '[synthetic] scripted CSI - proves the pipeline, not the physics. ' : '')
-    + 'Breathing is a heuristic band estimate, not a medical measurement. Pose, heart rate and imaging stay locked: CSI amplitude from one antenna cannot produce them.';
+    + 'Breathing is a heuristic band estimate, not a medical measurement. Pose, heart rate and imaging stay locked: CSI amplitude from one antenna cannot produce them.'
+    + conj;
   $('#csi-note').classList.toggle('warn', !!c.synthetic);
   drawCsiSpectrum(c.spectrum_freqs||[], c.spectrum||[]);
 }
