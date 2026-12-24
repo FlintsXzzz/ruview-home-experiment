@@ -13,8 +13,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   8000-packet slices): LOS/BQ empty median 0.1955 (p95 0.6546) vs walking
   0.6238 (3.191x) / walking+arm 0.6523 (3.337x). NLOS/BQ empty 0.0672
   (p95 0.1971) vs walking 0.4000 (5.952x) / walking+arm 0.3401 (5.061x).
-  Conservative gate `empty p95 < motion p25` **FAIL** in both slices (noisy
-  empty tail / low-motion overlap) despite elevated medians/means. Honest mixed
+  LOS/PIFA empty median 0.2067 (p95 0.5074) vs walking 0.1315 (ratio 0.252);
+  NLOS/PIFA empty median 0.094 (p95 0.2329) vs walking 0.3807 (ratio 4.05).
+  Conservative gate `empty p95 < motion p25` **FAIL** in all four slices
+  (LOS/BQ, NLOS/BQ, LOS/PIFA, NLOS/PIFA). Empty baselines differ by antenna
+  type; some ratios show motion *below* the empty median. Honest mixed
   evidence; documented in `docs/datasets.md`.
 - Fix: handle Wallhack-style `data` column + negative `local_timestamp`.
 
