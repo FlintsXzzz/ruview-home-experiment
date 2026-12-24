@@ -5,6 +5,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added (G3 paced-breathing benchmark, 2026-12-24)
+- `scripts/g3_breathing.py`: scores Wraith's production breathing estimator
+  against the public paced-breathing CSI dataset
+  (`AlbanyArmenta0711/WiFi-CSI-MiningTool`, GPLv3, 17 subjects x
+  9/12/15/18/21 BPM) using `config/gates.json`. 5 tests with synthetic
+  fixtures.
+- `docs/datasets.md` records the full 17-subject result: **85 files, 1,183
+  windows, MAE 2.341 BPM -> FAIL** (gate <= 2.0). Median estimate is exact at
+  every paced rate, but per-window variance is too high; G3 stays unlocked.
+
 ### Fixed (dashboard copy, 2026-12-24)
 - The dashboard's locked-CSI note no longer implies an ESP32 is the only way
   in: it lists `--csi-nexmon` (supported laptop NIC), `--csi-file` and
