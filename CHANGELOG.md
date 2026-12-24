@@ -9,10 +9,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `scripts/benchmark_csi_presence.py`: scores Wraith's production
   `CsiAnalyzer.motion` on labelled empty vs motion CSI JSONL recordings and
   reports distribution/separation (benchmark tier, not live-room evidence).
+  Supports multiple `--motion/--label` cases against one baseline.
 - Real-data result (Zenodo 20122379, 20 MHz Intel CSI, 52 sc, ~62 Hz): empty
-  median 0.0105 (p95 0.0165, n=4477) vs sitting+walking median 0.0107
-  (p25 0.0103, n=2127), ratio 1.019 -> **FAIL** separation. Honest negative
-  benchmark; documented in `docs/datasets.md`.
+  median 0.0105 (p95 0.0165, n=4477) vs sitting+walking 0.0107 (ratio 1.019),
+  sitting-only 0.0116 (1.105), sitting+computer 0.0114 (1.086) -> **all FAIL**
+  separation (`empty p95 < motion p25`). Honest negative benchmark; documented
+  in `docs/datasets.md`.
 
 ### Added (synthetic dashboard screenshot, 2026-12-24)
 - docs/assets/wraith-demo-synthetic.png: viewport capture of the local
