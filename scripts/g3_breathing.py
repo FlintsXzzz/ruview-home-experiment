@@ -114,18 +114,23 @@ def evaluate(paths, window_s=20.0, hop_s=None, conf_min=0.05,
     by_rate = {}
     rate_errors = {}
     n_windows = 0
+    n_total = 0
     for path in paths:
         truth = truth_from_name(path)
         if truth is None:
             raise ValueError(f"cannot read paced BPM from filename {path.name}")
         fs, rows = load_csv(path, fs_hint=fs_hint)
+        n = int(round(window_s * fs))
+        step = int(round((hop_s if hop_s else window_s) * fs))
+        total = max(0, (len(rows) - n) // step + 1) if n > 0 and step > 0 else 0
         est = estimate_windows(rows, fs, window_s=window_s, hop_s=hop_s,
                                top_k=top_k, conf_min=conf_min)
         errs = [abs(e["bpm"] - truth) for e in est]
         per_file.append({
             "file": path.name, "truth_bpm": truth, "fs": round(fs, 2),
-            "windows": len(est), "mae_bpm": round(statistics.mean(errs), 2)
-            if errs else None,
+            "windows": len(est), "total_windows": total,
+            "coverage": round(len(est) / total, 3) if total else None,
+            "mae_bpm": round(statistics.mean(errs), 2) if errs else None,
             "median_bpm": round(statistics.median(e["bpm"] for e in est), 2)
             if est else None,
             "median_conf": round(statistics.median(e["conf"] for e in est), 3)
@@ -135,6 +140,7 @@ def evaluate(paths, window_s=20.0, hop_s=None, conf_min=0.05,
         rate_errors.setdefault(truth, []).extend(errs)
         by_rate.setdefault(truth, []).extend(e["bpm"] for e in est)
         n_windows += len(est)
+        n_total += total
     return {
         "gate": "G3-paced-breathing",
         "tier": "benchmark",
@@ -142,6 +148,9 @@ def evaluate(paths, window_s=20.0, hop_s=None, conf_min=0.05,
                 "not live evidence about this room.",
         "files": len(paths),
         "windows": n_windows,
+        "total_windows": n_total,
+        "coverage": round(n_windows / n_total, 4) if n_total else None,
+        "conf_min": conf_min,
         "mae_bpm": round(statistics.mean(errors), 3) if errors else None,
         "by_truth_bpm": {
             str(rate): {"n": len(vals),
@@ -193,9 +202,12 @@ def main(argv=None) -> int:
         Path(args.out).write_text(text + "\n", encoding="utf-8")
     print(json.dumps({k: v for k, v in report.items() if k != "per_file"},
                      indent=2))
+    cov = report.get("coverage")
+    cov_s = f", coverage {cov:.1%}" if cov is not None else ""
     print(f"verdict: {'PASS' if report['pass'] else 'FAIL'} "
           f"(MAE {report['mae_bpm']} <= {max_mae} bpm, "
-          f"{report['windows']} >= {min_samples} windows)", file=sys.stderr)
+          f"{report['windows']}/{report.get('total_windows', '?')} locked"
+          f" >= {min_samples} windows{cov_s})", file=sys.stderr)
     return 0 if report["pass"] else 1
 
 

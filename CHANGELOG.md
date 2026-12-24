@@ -9,11 +9,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `scripts/g3_breathing.py`: scores Wraith's production breathing estimator
   against the public paced-breathing CSI dataset
   (`AlbanyArmenta0711/WiFi-CSI-MiningTool`, GPLv3, 17 subjects x
-  9/12/15/18/21 BPM) using `config/gates.json`. 5 tests with synthetic
-  fixtures.
-- `docs/datasets.md` records the full 17-subject result: **85 files, 1,183
-  windows, MAE 2.341 BPM -> FAIL** (gate <= 2.0). Median estimate is exact at
-  every paced rate, but per-window variance is too high; G3 stays unlocked.
+  9/12/15/18/21 BPM) using `config/gates.json`. Reports locked/total window
+  coverage alongside MAE. 5 tests with synthetic fixtures.
+- `docs/datasets.md` records the full 17-subject result: **85 files, 1,183/1,190
+  locked windows, MAE 2.341 BPM -> FAIL** (gate <= 2.0). Median estimate is
+  exact at every paced rate, but per-window variance is too high. A
+  subject-held-out confidence threshold (S1-S8 pick, S9-S17 held out) cuts MAE
+  to 0.502 on held-out data but only locks 33% of windows - reported as a
+  confidence-coverage tradeoff, not a G3 pass.
 
 ### Fixed (dashboard copy, 2026-12-24)
 - The dashboard's locked-CSI note no longer implies an ESP32 is the only way

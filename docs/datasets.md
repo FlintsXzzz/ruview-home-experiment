@@ -177,8 +177,8 @@ python3 scripts/g3_breathing.py --data /path/to/Datasets/Subjects/Breathing \\
 to the metronome rate in the filename, and scores against `config/gates.json`
 (`g3_max_mae_bpm = 2.0`, `g3_min_samples = 60`).
 
-`[benchmark on public data]` - **85 files, 1,183 windows, MAE 2.341 BPM ->
-FAIL (criterion <= 2.0 BPM):**
+`[benchmark on public data]` - **85 files, 1,183 locked / 1,190 total windows,
+MAE 2.341 BPM, coverage 99.4% -> FAIL (criterion <= 2.0 BPM):**
 
 | Paced BPM | Windows | Median estimate | MAE (BPM) |
 |---:|---:|---:|---:|
@@ -192,8 +192,23 @@ The **median is exact at every paced rate**, so the estimator's
 frequency-tracking is real, but per-window variance is too high for G3,
 especially at faster rates. A subset of one subject (S10) happened to pass
 (MAE 0.90 over 69 windows) - that is exactly why the full 17-subject run
-matters. G3 remains **unlocked / FAIL** on this benchmark; no cherry-picked
-subject is presented as evidence.
+matters.
+
+**Confidence-coverage tradeoff (subject-held-out).** Selecting a confidence
+threshold on subjects S1-S8 and evaluating on held-out S9-S17:
+
+| Split | `conf>=0.05` | | `conf>=0.15` (picked on S1-S8) | |
+|---|---:|---:|---:|---:|
+| | MAE (BPM) | coverage | MAE (BPM) | coverage |
+| train S1-S8 | 2.221 | 99.3% | 0.398 | 40.4% |
+| held-out S9-S17 | 2.447 | 99.5% | 0.502 | 33.0% |
+| all 17 | 2.341 | 99.4% | 0.448 | 36.5% |
+
+This means the estimator is accurate **when it locks with confidence**, but
+it locks on only ~1/3 of windows on this dataset at that threshold. Raising
+`--conf-min` is therefore an honest "report no-lock when uncertain" mode, not
+a free G3 pass - the G3 gate as written applies to the windows scored, and
+low coverage is its own limitation. G3 remains **unlocked / FAIL**.
 
 ## Pose scoring
 
