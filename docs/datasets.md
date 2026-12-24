@@ -102,6 +102,8 @@ any 20 MHz labeled condition on a full-file benchmark
 | sitting+walking | 2127 | 0.0107 | 0.0103 | 0.0145 | 1.019 | FAIL |
 | sitting-only | 5185 | 0.0116 | 0.0111 | 0.0130 | 1.105 | FAIL |
 | sitting+computer (IF) | 3768 | 0.0114 | 0.0105 | 0.0139 | 1.086 | FAIL |
+| sitting+walking (WiSENSE26 paper) | 2514 | 0.0116 | 0.0109 | 0.0136 | 1.105 | FAIL |
+| sitting+computer (WiSENSE26 paper, IF) | 3199 | 0.0121 | 0.0113 | 0.0145 | 1.152 | FAIL |
 
 Criterion: `empty p95 < motion p25`. All FAIL (empty has a noisy high tail;
 sitting conditions shift medians slightly but do not separate cleanly). This is
