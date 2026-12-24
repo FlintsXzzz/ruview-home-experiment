@@ -116,10 +116,46 @@ def evaluate(empty_rows, motion_rows, **kw):
     }
 
 
+def evaluate_many(baseline_rows, cases, **kw):
+    """Evaluate baseline (empty) against one or more labeled motion cases.
+
+    *cases* is an iterable of ``(name, rows)``. Returns a dict with per-case
+    reports and an overall pass (all cases separated).
+    """
+    baseline = motion_series(baseline_rows, **kw)
+    base = summarize(baseline)
+    results = []
+    for name, rows in cases:
+        motion = summarize(motion_series(rows, **kw))
+        separated = base["p95"] < motion["p25"]
+        ratio = round(motion["median"] / base["median"], 3) if base["median"] > 1e-6 else None
+        results.append({
+            "case": name,
+            "motion": motion,
+            "separation": {
+                "empty_p95_lt_motion_p25": separated,
+                "motion_median_over_empty_median": ratio,
+            },
+            "pass": separated,
+        })
+    return {
+        "gate": "G2-csi-dataset-benchmark",
+        "tier": "benchmark",
+        "note": "Public recorded CSI scored with Wraith's production CsiAnalyzer; "
+                "not live-room evidence.",
+        "empty": base,
+        "cases": results,
+        "pass": all(r["pass"] for r in results),
+    }
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--empty", required=True, help="canonical CSI JSONL (empty/baseline)")
-    ap.add_argument("--motion", required=True, help="canonical CSI JSONL (motion/presence)")
+    ap.add_argument("--motion", action="append", required=True,
+                    help="canonical CSI JSONL (motion/presence). Repeatable.")
+    ap.add_argument("--label", action="append", default=None,
+                    help="label for each --motion (repeat in same order)")
     ap.add_argument("--window", type=int, default=512)
     ap.add_argument("--top-k", type=int, default=12)
     ap.add_argument("--compute-every", type=int, default=4)
@@ -129,13 +165,28 @@ def main(argv=None) -> int:
     ap.add_argument("--out", default=None)
     args = ap.parse_args(argv)
 
+    labels = args.label or []
+    if labels and len(labels) != len(args.motion):
+        print("error: --label count must match --motion count", file=sys.stderr)
+        return 2
+    names = labels or [Path(p).stem for p in args.motion]
     try:
-        report = evaluate(load_rows(args.empty), load_rows(args.motion),
-                          window=args.window, top_k=args.top_k,
-                          compute_every=args.compute_every,
-                          default_fs=args.default_fs,
-                          analysis_seconds=args.analysis_seconds,
-                          warmup_s=args.warmup_s)
+        if len(args.motion) == 1:
+            report = evaluate(load_rows(args.empty), load_rows(args.motion[0]),
+                              window=args.window, top_k=args.top_k,
+                              compute_every=args.compute_every,
+                              default_fs=args.default_fs,
+                              analysis_seconds=args.analysis_seconds,
+                              warmup_s=args.warmup_s)
+            report["case"] = names[0]
+        else:
+            cases = [(name, load_rows(path)) for name, path in zip(names, args.motion)]
+            report = evaluate_many(load_rows(args.empty), cases,
+                                   window=args.window, top_k=args.top_k,
+                                   compute_every=args.compute_every,
+                                   default_fs=args.default_fs,
+                                   analysis_seconds=args.analysis_seconds,
+                                   warmup_s=args.warmup_s)
     except (OSError, ValueError, KeyError, json.JSONDecodeError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -144,10 +195,17 @@ def main(argv=None) -> int:
     if args.out:
         Path(args.out).write_text(text + "\n", encoding="utf-8")
     print(text)
-    print(f"verdict: {'PASS' if report['pass'] else 'FAIL'} "
-          f"(empty p95 {report['empty']['p95']} < motion p25 {report['motion']['p25']}, "
-          f"median ratio {report['separation']['motion_median_over_empty_median']})",
-          file=sys.stderr)
+    if "cases" in report:
+        for r in report["cases"]:
+            print(f"  {r['case']}: {'PASS' if r['pass'] else 'FAIL'} "
+                  f"(empty p95 {report['empty']['p95']} < motion p25 {r['motion']['p25']}, "
+                  f"ratio {r['separation']['motion_median_over_empty_median']})",
+                  file=sys.stderr)
+    else:
+        print(f"verdict: {'PASS' if report['pass'] else 'FAIL'} "
+              f"(empty p95 {report['empty']['p95']} < motion p25 {report['motion']['p25']}, "
+              f"median ratio {report['separation']['motion_median_over_empty_median']})",
+              file=sys.stderr)
     return 0 if report["pass"] else 1
 
 

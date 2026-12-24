@@ -57,5 +57,29 @@ class BenchmarkCsiPresenceTests(unittest.TestCase):
             self.assertIn("p95", rep["empty"])
 
 
+    def test_evaluate_many(self):
+        rep = bp.evaluate_many(_rows("empty"), [("motion", _rows("motion")), ("empty2", _rows("empty"))])
+        self.assertEqual(len(rep["cases"]), 2)
+        self.assertTrue(rep["cases"][0]["pass"])
+        self.assertFalse(rep["cases"][1]["pass"])
+        self.assertFalse(rep["pass"])  # not all pass
+
+    def test_cli_multi_motion(self):
+        with tempfile.TemporaryDirectory() as td:
+            empty = Path(td) / "empty.jsonl"
+            m1 = Path(td) / "m1.jsonl"
+            m2 = Path(td) / "m2.jsonl"
+            for p, kind in [(empty, "empty"), (m1, "motion"), (m2, "empty")]:
+                p.write_text("".join(json.dumps(r) + "\n" for r in _rows(kind)), encoding="utf-8")
+            out = Path(td) / "r.json"
+            rc = bp.main(["--empty", str(empty), "--motion", str(m1), "--motion", str(m2),
+                          "--label", "walking", "--label", "empty-control", "--out", str(out)])
+            self.assertEqual(rc, 1)
+            rep = json.loads(out.read_text(encoding="utf-8"))
+            self.assertEqual(rep["cases"][0]["case"], "walking")
+            self.assertTrue(rep["cases"][0]["pass"])
+            self.assertFalse(rep["cases"][1]["pass"])
+
+
 if __name__ == "__main__":
     unittest.main()
