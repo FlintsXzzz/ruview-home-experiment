@@ -75,6 +75,57 @@ python3 -m wraith --simulate --csi-file frames.jsonl
 Anything produced this way is `[benchmark]`-tier at best (a public dataset run
 by you), never `[measured]` evidence about your room.
 
+## Real-data checks (not synthetic)
+
+### Intel Wi-Fi CSI Respiratory Dataset (Zenodo 20122379, CC-BY-4.0)
+
+20 MHz / 52-subcarrier Intel-CSI CSV with `timestamp` and `real-N`/`imag-N`
+columns, empty / one-sitting / one-sitting-one-walking traces:
+
+```bash
+python3 scripts/datasets.py --input CSI_complex1_..._OneSittingOneWalking.csv \
+    --format csv --dataset intel-csi-respiratory \
+    --real-prefix real- --imag-prefix imag- --ts-col timestamp --out frames.jsonl
+python3 scripts/csi_receiver.py --replay frames.jsonl
+```
+
+`[measured on this public dataset]`: the receiver fired on the walking trace
+and stayed quiet on the empty trace, but breathing confidence stayed around
+0.1 - not credible. No paced-breathing ground truth is present, so this does
+not unlock G3.
+
+### Monostatic COTS-laptop CSI (PerCom 2026 WiSense)
+
+`JessicaSanson/Wi-Fi_Monostatic_Human_Sensing_CSI_Intel` on Hugging Face:
+**no ESP32 and no modified hardware** - a single unmodified laptop transmits
+and receives (monostatic full-duplex), 160 MHz / 512 subcarriers / ~100 Hz,
+with video-aligned distance-zone labels (`labels.csv`, epoch-ms timings) for
+approach/leave walks plus a static-breathing recording.
+
+```bash
+python3 scripts/datasets.py --input walking_HP/csi.csv --format csv \
+    --dataset monostatic-laptop --real-prefix csi1- --imag-prefix csi1- \
+    --ts-col unix_timestamp --out frames.jsonl
+python3 scripts/range_doppler.py --input frames.jsonl --fs 100 \
+    --bandwidth 160e6 --bg-from 5 --bg-to 25 \
+    --labels walking_HP/labels.csv
+```
+
+`[measured on this public dataset]` (256 sliding 0.64 s windows, 64-frame
+Doppler FFT, static background = median of 5-25 s):
+
+- **Amplitude-only motion CV fails to separate presence**: seated `sit`
+  windows scored 0.224-0.245 while walking zones 5-8 scored 0.055-0.061.
+  Wraith's simple per-subcarrier amplitude variance is **not** transferable
+  to monostatic laptop CSI; do not treat it as validated on this hardware.
+- **Range-Doppler separates macro motion in median, with overlap**:
+  `stand_up` 1.51, `stand_down` 1.44 vs far walking zones 4-8 / `out`
+  0.537-0.540 (`motion_ratio`). Close approach (zone 1) reached 0.705, and
+  quiet `sit` was 0.708 overall (0.750 inside the background reference,
+  max 8.25). The distributions **overlap**, so this is a research cue, not a
+  calibrated presence gate. The static self-interference term leaks strongly
+  into the first delay bins (0-1.9 m), which is why range filtering matters.
+
 ## Pose scoring
 
 `scripts/evaluate_pose.py` scores replayed keypoint predictions:
