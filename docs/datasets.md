@@ -90,10 +90,15 @@ python3 scripts/datasets.py --input CSI_complex1_..._OneSittingOneWalking.csv \
 python3 scripts/csi_receiver.py --replay frames.jsonl
 ```
 
-`[measured on this public dataset]`: the receiver fired on the walking trace
-and stayed quiet on the empty trace, but breathing confidence stayed around
-0.1 - not credible. No paced-breathing ground truth is present, so this does
-not unlock G3.
+`[measured on this public dataset]`: `scripts/csi_receiver.py --replay` fired
+on the walking trace and stayed quiet on the empty trace (receiver heuristic),
+but Wraith's production `CsiAnalyzer.motion` did **not** separate the two
+recordings on a full-file benchmark (`scripts/benchmark_csi_presence.py`,
+20 MHz / 52 subcarriers, ~62 Hz, warmup 3 s): empty median 0.0105 (p95 0.0165,
+n=4477) vs sitting+walking median 0.0107 (p25 0.0103, n=2127), ratio 1.019 →
+**FAIL** (criterion `empty p95 < motion p25`). Breathing confidence stayed
+around ~0.1 (not credible). No paced-breathing ground truth is present, so
+this does not unlock G3 and does not validate presence on this dataset.
 
 ### Monostatic COTS-laptop CSI (PerCom 2026 WiSense)
 
