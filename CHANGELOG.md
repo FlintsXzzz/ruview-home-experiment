@@ -5,6 +5,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added (synthetic dashboard screenshot, 2026-12-24)
+- docs/assets/wraith-demo-synthetic.png: viewport capture of the local
+  [synthetic] CSI demo, labelled as scripted/non-real in docs/wraith.md.
+- Dashboard shows the conjugate two-antenna diagnostic in the CSI note when
+  conj_pairs > 0 (diagnostic only; no presence/breathing claim).
+
 ### Added (G3 paced-breathing benchmark, 2026-12-24)
 - `scripts/g3_breathing.py`: scores Wraith's production breathing estimator
   against the public paced-breathing CSI dataset

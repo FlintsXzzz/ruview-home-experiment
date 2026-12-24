@@ -18,6 +18,12 @@ laptop already has, and it never pretends the radio can do more than it can.
 
 Zero runtime dependencies. Python 3.10+.
 
+## Dashboard ([synthetic] demo)
+
+![Wraith dashboard showing a [synthetic] CSI demo - scripted motion/breathing, not a real room measurement](assets/wraith-demo-synthetic.png)
+
+*Screenshot captured locally from python -m wraith --simulate --csi-demo on 2026-12-24. The CSI panel is explicitly labelled [synthetic]; the RSSI side is simulated too. This proves the UI/pipeline renders, not sensing accuracy.*
+
 ## Run
 
 ```bash
