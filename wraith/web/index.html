@@ -245,7 +245,7 @@ canvas#csi-spec{width:100%; height:96px; display:block}
           <div class="csi-cell"><div class="k">doppler</div><div class="v" id="csi-dp">—</div></div>
         </div>
         <canvas id="csi-spec" width="320" height="96" role="img" aria-label="CSI spectrum with breathing band"></canvas>
-        <div class="csi-note" id="csi-note">No CSI source. Laptop WiFi gives RSSI only; use --csi-file, --csi-udp or --csi-demo.</div>
+        <div class="csi-note" id="csi-note">No CSI source. Laptop WiFi gives RSSI only; use --csi-file, --csi-nexmon, --csi-udp or --csi-demo.</div>
       </div>
 
       <div class="card glass">
@@ -270,7 +270,7 @@ canvas#csi-spec{width:100%; height:96px; display:block}
         <div class="rv" id="ruview-note"></div>
         <div class="foot">
           Local-only · nothing leaves this machine · no camera, microphone, or wearable.<br>
-          Locked tiers need a CSI source (ESP32-S3, ~$9) — RSSI alone cannot produce them.
+          Locked tiers need a genuine CSI source (supported laptop NIC via Nexmon, a recorded dataset, or an ESP32-S3 node) — RSSI alone cannot produce them.
         </div>
         <div class="exports">
           <a href="/api/export?kind=samples&format=csv&seconds=3600">samples.csv</a>
@@ -479,7 +479,7 @@ function updateCsi(c){
   if(!active){
     $('#csi-sc').textContent='—'; $('#csi-fs').textContent='—';
     $('#csi-br').textContent='—'; $('#csi-dp').textContent='—';
-    $('#csi-note').textContent='No CSI source. Laptop WiFi gives RSSI only; use --csi-file, --csi-udp or --csi-demo.';
+    $('#csi-note').textContent='No CSI source. Laptop WiFi gives RSSI only; use --csi-file, --csi-nexmon, --csi-udp or --csi-demo.';
     $('#csi-note').classList.remove('warn');
     drawCsiSpectrum([],[]);
     return;
