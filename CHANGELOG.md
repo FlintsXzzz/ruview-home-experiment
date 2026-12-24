@@ -11,10 +11,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   reports distribution/separation (benchmark tier, not live-room evidence).
   Supports multiple `--motion/--label` cases against one baseline.
 - Real-data result (Zenodo 20122379, 20 MHz Intel CSI, 52 sc, ~62 Hz): empty
-  median 0.0105 (p95 0.0165, n=4477) vs sitting+walking 0.0107 (ratio 1.019),
-  sitting-only 0.0116 (1.105), sitting+computer 0.0114 (1.086) -> **all FAIL**
-  separation (`empty p95 < motion p25`). Honest negative benchmark; documented
-  in `docs/datasets.md`.
+  median 0.0105 (p95 0.0165, n=4477) vs 5 non-empty conditions
+  (sitting+walking 1.019, sitting-only 1.105, sitting+computer 1.086,
+  sitting+walking-WiSENSE26 1.105, sitting+computer-WiSENSE26 1.152) ->
+  **all FAIL** separation (`empty p95 < motion p25`). Honest negative
+  benchmark; documented in `docs/datasets.md`.
 
 ### Added (synthetic dashboard screenshot, 2026-12-24)
 - docs/assets/wraith-demo-synthetic.png: viewport capture of the local
