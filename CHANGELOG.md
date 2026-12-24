@@ -5,6 +5,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added (CSI presence benchmark, 2026-12-24)
+- `scripts/benchmark_csi_presence.py`: scores Wraith's production
+  `CsiAnalyzer.motion` on labelled empty vs motion CSI JSONL recordings and
+  reports distribution/separation (benchmark tier, not live-room evidence).
+- Real-data result (Zenodo 20122379, 20 MHz Intel CSI, 52 sc, ~62 Hz): empty
+  median 0.0105 (p95 0.0165, n=4477) vs sitting+walking median 0.0107
+  (p25 0.0103, n=2127), ratio 1.019 -> **FAIL** separation. Honest negative
+  benchmark; documented in `docs/datasets.md`.
+
 ### Added (synthetic dashboard screenshot, 2026-12-24)
 - docs/assets/wraith-demo-synthetic.png: viewport capture of the local
   [synthetic] CSI demo, labelled as scripted/non-real in docs/wraith.md.
