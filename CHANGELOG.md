@@ -5,6 +5,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added (Wallhack1.8k ESP32 CSI benchmark, 2026-12-24)
+- `scripts/benchmark_esp32_csi_presence.py`: streams ESP32-CSI-Tool CSV
+  (`csi_data` interleaved I/Q) through production `CsiAnalyzer.motion` and
+  reports per-case distributions (benchmark tier). 2 synthetic tests.
+- Real-data result (Wallhack1.8k, Zenodo 8188999, CC-BY-4.0, LOS/BQ, 100 Hz,
+  8000-packet slice): empty median 0.1955 (p95 0.6546) vs walking 0.6238
+  (ratio 3.191) and walking+arm 0.6523 (3.337). Conservative gate
+  `empty p95 < motion p25` **FAIL** because the empty baseline is noisy/spiky;
+  means/medians are elevated for motion. Honest mixed evidence; documented in
+  `docs/datasets.md`.
+
 ### Added (CSI presence benchmark, 2026-12-24)
 - `scripts/benchmark_csi_presence.py`: scores Wraith's production
   `CsiAnalyzer.motion` on labelled empty vs motion CSI JSONL recordings and
