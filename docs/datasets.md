@@ -118,6 +118,29 @@ Both files contain **constant CSI values across all rows** (sampled subcarriers
 show std 0.0, min==max over the full file), so they are degenerate for
 motion/breathing benchmarking and were not used as evidence.
 
+## Wallhack1.8k (ESP32-CSI-Tool, Zenodo 8188999)
+
+`scripts/benchmark_esp32_csi_presence.py` streams ESP32-CSI-Tool CSV captures
+(`csi_data` interleaved I/Q int8 pairs) through the production
+`wraith.csi.CsiAnalyzer` and reports motion-score distributions (benchmark
+tier, not live-room evidence).
+
+`[measured on public data, 2026-12-24]` Wallhack1.8k (Zenodo 8188999,
+CC-BY-4.0, LOS/BQ, ESP32 20 MHz, 100 Hz, first 8000 packets / ~80 s per file,
+`window=512 top_k=12 compute_every=4 warmup_s=3`):
+
+| case | n | mean | median | p25 | p95 | median ratio vs empty | verdict |
+|---|---:|---:|---:|---:|---:|---:|---|
+| empty / no presence (`b1.csv`) | 7997 | 0.2614 | 0.1955 | 0.0976 | 0.6546 | - | baseline |
+| walking (`w1.csv`) | 7997 | 0.4898 | 0.6238 | 0.1798 | 0.8596 | 3.191 | FAIL gate |
+| walking+arm-waving (`ww1.csv`) | 7997 | 0.4895 | 0.6523 | 0.1853 | 0.8516 | 3.337 | FAIL gate |
+
+Criterion: `empty p95 < motion p25`. **FAIL** for the conservative gate because
+the "empty" baseline is itself noisy/spiky (p95 0.6546, max 0.8437) even though
+walking medians/means are ~3.2x higher. Honest mixed evidence: motion energy is
+elevated for walking on this dataset, but the current strict separation rule
+does not pass on this slice. Not a live-room claim.
+
 ### Monostatic COTS-laptop CSI (PerCom 2026 WiSense)
 
 `JessicaSanson/Wi-Fi_Monostatic_Human_Sensing_CSI_Intel` on Hugging Face:
