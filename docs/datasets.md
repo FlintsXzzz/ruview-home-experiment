@@ -192,7 +192,10 @@ The **median is exact at every paced rate**, so the estimator's
 frequency-tracking is real, but per-window variance is too high for G3,
 especially at faster rates. A subset of one subject (S10) happened to pass
 (MAE 0.90 over 69 windows) - that is exactly why the full 17-subject run
-matters.
+matters. Sanity check: S10's accelerometer ground truth (`AccData15BPM.csv`,
+z-axis, 7498 samples @ ~25 Hz) scored by the same band estimator gives
+**15.0 BPM whole-file (conf 0.521)** and window median 15.0 BPM, confirming
+the filename-paced label is a valid reference for that recording.
 
 **Confidence-coverage tradeoff (subject-held-out).** Selecting a confidence
 threshold on subjects S1-S8 and evaluating on held-out S9-S17:
