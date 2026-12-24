@@ -172,6 +172,51 @@ class AnalyzerTests(unittest.TestCase):
         self.assertAlmostEqual(snap.breathing_bpm, 15.0, delta=3.0)
         self.assertGreater(snap.breathing_conf, 0.0)
 
+    def test_two_antenna_conjugate_pair_cancels_cfo(self):
+        # Two chains in the same frame carry a large shared CFO ramp; only
+        # the inter-antenna phase difference changes (at the halfway point).
+        # The conjugate product must cancel the CFO and track that change.
+        an = CsiAnalyzer()
+        fs, n_sc, frames = 10.0, 8, 40
+        for i in range(frames):
+            t = i / fs
+            cfo = 20.0 * t
+            env = 0.8 * math.sin(2 * math.pi * 0.5 * t)
+            for chain, offset in ((0, 0.0), (1, env)):
+                ph = [((cfo + 0.2 * j + offset + math.pi)
+                       % (2 * math.pi)) - math.pi for j in range(n_sc)]
+                an.push({"ts": t, "node_id": chain,
+                         "amplitudes": [20.0 + 0.1 * j for j in range(n_sc)],
+                         "phases": ph})
+        snap = an.snapshot()
+        self.assertGreater(snap.conj_pairs, 0)
+        self.assertGreater(snap.conj_phase_rms, 0.05)
+        self.assertLess(snap.conj_phase_rms, 0.12)
+        # Single-chain temporal phase motion would have been dominated by CFO.
+        self.assertGreater(20.0 / fs / math.pi, snap.conj_phase_rms * 4.0)
+        self.assertEqual(snap.to_dict()["conj_pairs"], snap.conj_pairs)
+
+    def test_single_chain_leaves_conjugate_diagnostic_zero(self):
+        an = CsiAnalyzer()
+        for i in range(40):
+            an.push({"ts": i / 10.0, "node_id": 0,
+                     "amplitudes": [20.0, 21.0, 19.5],
+                     "phases": [0.1 * i, 0.2 * i, -0.1 * i]})
+        snap = an.snapshot()
+        self.assertEqual(snap.conj_pairs, 0)
+        self.assertEqual(snap.conj_phase_rms, 0.0)
+
+    def test_unpaired_chains_do_not_enter_conjugate_product(self):
+        an = CsiAnalyzer()
+        for i in range(10):
+            an.push({"ts": i / 10.0, "node_id": 0,
+                     "amplitudes": [20.0, 21.0], "phases": [0.1, 0.2]})
+            # Different timestamp and different subcarrier count -> no pair.
+            an.push({"ts": i / 10.0 + 1.0, "node_id": 1,
+                     "amplitudes": [20.0, 21.0, 22.0],
+                     "phases": [0.1, 0.2, 0.3]})
+        self.assertEqual(an.snapshot().conj_pairs, 0)
+
     def test_engine_snapshot_carries_csi(self):
         eng = SensingEngine(select_backend("simulate"), calibrate_seconds=0.0,
                             csi_source=DemoCsiSource(seed=2))

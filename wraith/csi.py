@@ -359,6 +359,10 @@ class CsiSnapshot:
     selected: List[int] = field(default_factory=list)
     spectrum_freqs: List[float] = field(default_factory=list)
     spectrum: List[float] = field(default_factory=list)
+    # Two-antenna only: CFO/SFO-cancelled phase-change diagnostic. Zero when
+    # the stream has a single chain (the common laptop case).
+    conj_phase_rms: float = 0.0
+    conj_pairs: int = 0
 
     def to_dict(self) -> dict:
         d = self.__dict__.copy()
@@ -419,6 +423,11 @@ class CsiAnalyzer:
         self._last_spec_ts = -1e9
         self._spec_freqs: List[float] = []
         self._spec_powers: List[float] = []
+        # Cross-antenna conjugate-pair state (only populated for 2+ chains
+        # whose rows share a timestamp, e.g. Nexmon core/spatial chains).
+        self._conj_prev: Dict[Tuple[str, str], List[float]] = {}
+        self._conj_rms = 0.0
+        self._conj_pairs = 0
 
     # -- ingest ----------------------------------------------------------
     def push(self, row, now: Optional[float] = None) -> CsiSnapshot:
@@ -431,9 +440,46 @@ class CsiAnalyzer:
         node = self.nodes.setdefault(str(parsed["node_id"]),
                                      _NodeState(self.window))
         node.push(parsed)
+        self._cross_antenna(str(parsed["node_id"]), parsed)
         if self.rows % self.compute_every == 0:
             self._recompute()
         return self._snap
+
+    # -- two-antenna conjugate diagnostic --------------------------------
+    def _cross_antenna(self, key: str, row: dict) -> None:
+        """Track ``H1 * conj(H2)`` between chains captured in the same frame.
+
+        Only runs when two different ``node_id`` chains carry phases with equal
+        length at nearly the same timestamp (e.g. Nexmon core/spatial chains).
+        The conjugate product cancels shared CFO/SFO and packet-detection
+        delay; the circular temporal difference of its phase then isolates
+        environment-induced change. This is a diagnostic, not a presence or
+        breathing detector, and stays zero for single-chain streams.
+        """
+        ph = row["phases"]
+        if not ph:
+            return
+        ts = row["ts"]
+        for other_key, other in self.nodes.items():
+            if other_key == key or not other.phases:
+                continue
+            if abs(ts - other.ts[-1]) > 0.05:
+                continue
+            other_ph = other.phases[-1]
+            if len(ph) != len(other_ph):
+                continue
+            _amps, dphi = conjugate_ratio(
+                row["amplitudes"], unwrap_phase(ph),
+                other.amps[-1], unwrap_phase(other_ph))
+            pair = (min(key, other_key), max(key, other_key))
+            prev = self._conj_prev.get(pair)
+            if prev is not None:
+                delta = [(a - b + math.pi) % (2.0 * math.pi) - math.pi
+                         for a, b in zip(dphi, prev)]
+                self._conj_rms = math.sqrt(_mean([x * x for x in delta])) / math.pi
+                self._conj_pairs += 1
+            self._conj_prev[pair] = dphi
+            break
 
     # -- compute ---------------------------------------------------------
     def _recompute(self) -> None:
@@ -512,7 +558,9 @@ class CsiAnalyzer:
                 active=True, source=self.source, synthetic=self.synthetic,
                 nodes=len(self.nodes), subcarriers=max_sc, fs=max_fs,
                 nyquist_hz=round(max_fs / 2.0, 2),
-                rows=self.rows, motion=round(max_motion, 4))
+                rows=self.rows, motion=round(max_motion, 4),
+                conj_phase_rms=round(self._conj_rms, 4),
+                conj_pairs=self._conj_pairs)
             return
 
         conf, bpm, selected, fs, freqs, powers = best
@@ -533,7 +581,9 @@ class CsiAnalyzer:
             motion_band=round(motion_band, 4),
             selected=selected,
             spectrum_freqs=[round(f, 2) for f in freqs[::step]],
-            spectrum=[round(p, 5) for p in powers[::step]])
+            spectrum=[round(p, 5) for p in powers[::step]],
+            conj_phase_rms=round(self._conj_rms, 4),
+            conj_pairs=self._conj_pairs)
 
     def snapshot(self) -> CsiSnapshot:
         return self._snap

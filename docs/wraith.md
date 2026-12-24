@@ -109,8 +109,13 @@ accuracy - the detector is a motion heuristic.
 
 1. **Phase sanitization** - unwrap, remove the linear slope across subcarriers
    (sampling-frequency / packet-detection delay) and the median offset (CFO).
-2. **Conjugate ratio** - `H1 * conj(H2)` when two antennas exist: phases
-   subtract, cancelling shared radio-chain error.
+2. **Conjugate ratio** - `H1 * conj(H2)` when two MIMO chains are captured in
+   the same frame (e.g. Nexmon core/spatial rows sharing a timestamp): phases
+   subtract, cancelling shared CFO/SFO and packet-detection delay. The circular
+   temporal difference is exposed as `conj_phase_rms` / `conj_pairs` in the CSI
+   snapshot and headless JSON as a **diagnostic only** - it does not drive
+   presence or breathing, stays zero for single-chain streams, and is not
+   validated as a detector.
 3. **Hampel despike** - median/MAD outlier rejection.
 4. **Subcarrier selection** - rank by motion/static variance ratio and keep the
    top-K most motion-sensitive subcarriers.
