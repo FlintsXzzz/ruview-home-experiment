@@ -46,6 +46,7 @@ tooling** where needed - this repo never guesses a private layout.
 | **Widar 3.0** | `.mat` CSI + BVP annotations (format unverified against a primary source) | Export the amplitude matrix to `.npy`, pass the documented rate |
 | **UT-HAR** | `.zip` mirror only; format unverified | Verify the archive, export to CSV/NPY, then import |
 | **SignFi** (IMWUT 2018, [DOI](https://doi.org/10.1145/3191755)) | `dataset_lab_276_dl.mat` etc., MATLAB v5, variable `csid_lab` of shape (200, 30, 3, 5520); `sign_labels.csv` has the 276 labels; restricted terms of use | Slice to a 2-D frame matrix, import with `--format mat --mat-key csid_lab`, join labels from the CSV |
+| **Monostatic COTS-laptop CSI** (PerCom 2026 WiSense, [arXiv:2603.10845](https://arxiv.org/abs/2603.10845), [DOI](https://doi.org/10.1109/percomworkshops68308.2026.11585301)) | `JessicaSanson/Wi-Fi_Monostatic_Human_Sensing_CSI_Intel` on Hugging Face; 160 MHz / 512 subcarriers / ~100 Hz, `csi1-N-real`/`csi1-N-imag` pairs, `unix_timestamp`, video-aligned `labels.csv` | `--format csv --real-prefix csi1- --imag-prefix csi1- --ts-col unix_timestamp --dataset monostatic-laptop` |
 
 `.mat` import reads MATLAB v5 numeric matrices, including zlib-compressed
 elements. A 3-D+ variable (e.g. MM-Fi's `CSIamp`) needs an explicit
@@ -125,6 +126,36 @@ Doppler FFT, static background = median of 5-25 s):
   max 8.25). The distributions **overlap**, so this is a research cue, not a
   calibrated presence gate. The static self-interference term leaks strongly
   into the first delay bins (0-1.9 m), which is why range filtering matters.
+
+### RF-DS replication (negative result)
+
+`wraith/rfds.py` + `scripts/rfds.py` replicate the Range-Filtered Doppler
+Spectrum method of [Sanson, Shah & Frascolla, PerCom 2026 WiSense
+(arXiv:2603.10845)](https://arxiv.org/abs/2603.10845) (Best Paper):
+per-gate high-pass MTI FIR, matched filtering at 9 range gates, clipped
+adaptive noise floor, 3-frame detection-window averaging and majority vote.
+
+On the public `walking_HP` dataset (8,133 decisions, 12 dB threshold, 100 Hz,
+160 MHz), this replication does **not** reproduce the paper's reported
+94-96.5% cross-platform accuracy:
+
+| Label | n | present % | median SNR (dB) |
+|---|---:|---:|---:|
+| zone 1 (1 m) | 334 | 30.2% | 7.10 |
+| zone 2 (2 m) | 327 | 36.7% | 9.76 |
+| zone 3 (3 m) | 430 | 14.9% | 7.14 |
+| zone 4-8 / out | 2,672 | 0.3% | 0.11-2.80 |
+| sit | 3,270 | 4.0% | -0.21 |
+| stand_up / stand_down | 1,081 | 39-79% | 10.55-15.99 |
+
+Near-vs-far (zones <= 2 m = present) accuracy is only **0.459**. Far zones
+cleanly read absent (a useful negative control), but close approach is missed
+because the strong static/self-interference term still leaks into the near
+gates and the adaptive noise floor is raised by the walk itself. This is
+recorded as an honest negative result; RF-DS is **not** wired into Wraith's
+live presence decision. Differences from the paper include a single
+general-purpose MTI FIR vs. their tuned 64-step design, and no access to the
+raw driver's pre-calibrated phase alignment.
 
 ## Pose scoring
 

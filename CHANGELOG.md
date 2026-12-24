@@ -5,6 +5,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added (RF-DS replication, 2026-12-24)
+- `wraith/rfds.py`: pure-Python replication of the Range-Filtered Doppler
+  Spectrum method (Sanson et al., PerCom 2026 WiSense, arXiv:2603.10845):
+  cosine-windowed high-pass MTI FIR, frequency-domain range-gate matched
+  filter, clipped adaptive noise floor, detection-window averaging and
+  majority voting.
+- `scripts/rfds.py`: offline evaluator with ground-truth label aggregation.
+- `docs/datasets.md` and `docs/research/bibliography.md` record the paper and
+  the measured replication on the public monostatic-laptop dataset: **it does
+  not reproduce the paper's accuracy** (near-vs-far 0.459, far zones/out 0%
+  present but zone 1 only 30.2% present). Honest negative result; not wired
+  into Wraith's live presence decision. 6 new tests.
+
 ### Added (range-Doppler + I/Q suffix importer, 2026-12-24)
 - `wraith/range_doppler.py`: pure-Python radix-2 FFT, median static-background
   cancellation, inverse-FFT delay profile (`c/2B`) and Hann-windowed Doppler
