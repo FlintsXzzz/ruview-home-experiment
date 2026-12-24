@@ -5,6 +5,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed (dashboard copy, 2026-12-24)
+- The dashboard's locked-CSI note no longer implies an ESP32 is the only way
+  in: it lists `--csi-nexmon` (supported laptop NIC), `--csi-file` and
+  `--csi-udp`, matching `docs/wraith.md`.
+
 ### Added (RF-DS replication, 2026-12-24)
 - `wraith/rfds.py`: pure-Python replication of the Range-Filtered Doppler
   Spectrum method (Sanson et al., PerCom 2026 WiSense, arXiv:2603.10845):
