@@ -135,11 +135,20 @@ CC-BY-4.0, LOS/BQ, ESP32 20 MHz, 100 Hz, first 8000 packets / ~80 s per file,
 | walking (`w1.csv`) | 7997 | 0.4898 | 0.6238 | 0.1798 | 0.8596 | 3.191 | FAIL gate |
 | walking+arm-waving (`ww1.csv`) | 7997 | 0.4895 | 0.6523 | 0.1853 | 0.8516 | 3.337 | FAIL gate |
 
-Criterion: `empty p95 < motion p25`. **FAIL** for the conservative gate because
-the "empty" baseline is itself noisy/spiky (p95 0.6546, max 0.8437) even though
-walking medians/means are ~3.2x higher. Honest mixed evidence: motion energy is
-elevated for walking on this dataset, but the current strict separation rule
-does not pass on this slice. Not a live-room claim.
+`[measured on public data, 2026-12-24]` Wallhack1.8k NLOS/BQ (same capture
+settings, 8000-packet slice):
+
+| case | n | mean | median | p25 | p95 | median ratio vs empty | verdict |
+|---|---:|---:|---:|---:|---:|---:|---|
+| empty / no presence (`b1.csv`) | 7997 | 0.0728 | 0.0672 | 0.0285 | 0.1971 | - | baseline |
+| walking (`w1.csv`) | 7700 | 0.3185 | 0.4000 | 0.0779 | 0.5674 | 5.952 | FAIL gate |
+| walking+arm-waving (`ww1.csv`) | 7700 | 0.2823 | 0.3401 | 0.0813 | 0.4911 | 5.061 | FAIL gate |
+
+Criterion: `empty p95 < motion p25`. **FAIL** for the conservative gate in both
+slices. LOS/BQ empty baseline is noisy/spiky (p95 0.6546); NLOS/BQ empty is
+cleaner (p95 0.1971) and motion medians separate more strongly (5-6x), but low
+motion tails during walk/arm-waving still overlap empty p95. Honest mixed
+evidence (motion energy elevated), not a gate pass and not a live-room claim.
 
 ### Monostatic COTS-laptop CSI (PerCom 2026 WiSense)
 

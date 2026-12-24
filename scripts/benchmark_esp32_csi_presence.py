@@ -49,8 +49,11 @@ def _row_ts(row, fallback_index, fs):
             except ValueError:
                 continue
             # ESP32 local_timestamp is microseconds-ish monotonic; normalize.
-            if key == "local_timestamp" and tv > 1e6:
-                return tv / 1e6
+            if key == "local_timestamp" and abs(tv) > 1e6:
+                tv = tv / 1e6
+            # Negative or clearly bogus timestamps: fall back to sample index.
+            if tv < 0:
+                return fallback_index / fs
             return tv
     return fallback_index / fs
 

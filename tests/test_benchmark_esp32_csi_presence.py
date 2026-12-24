@@ -71,6 +71,31 @@ class BenchmarkEsp32CsiPresenceTests(unittest.TestCase):
                                        default_fs=100.0, warmup_s=0.5, window=64)
             self.assertFalse(report["pass"])
 
+    def test_negative_local_timestamp_and_data_column(self):
+        # Wallhack-style: column name 'data', negative local_timestamp.
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "x.csv"
+            fieldnames = ["type","id","mac","rssi","rate","sig_mode","mcs","bandwidth",
+                          "smoothing","not_sounding","aggregation","stbc","fec_coding","sgi",
+                          "noise_floor","ampdu_cnt","channel","secondary_channel",
+                          "local_timestamp","ant","sig_len","rx_state","len","first_word","data"]
+            with open(p, "w", newline="", encoding="utf-8") as f:
+                w = csv.DictWriter(f, fieldnames=fieldnames)
+                w.writeheader()
+                for i in range(300):
+                    csi = []
+                    for j in range(32):
+                        amp = 20.0 + (5.0 * math.sin(2 * math.pi * 1.0 * i / 100 + j) if j % 4 == 0 else 0.1)
+                        csi += [int(round(amp * math.cos(j * 0.3))), int(round(amp * math.sin(j * 0.3)))]
+                    row = {k: "" for k in fieldnames}
+                    row.update({"type":"CSI_DATA","id":str(i),"mac":"aa","rssi":"-50",
+                                "local_timestamp": str(-2_000_000_000 + i * 10000),
+                                "data": json.dumps(csi)})
+                    w.writerow(row)
+            series, n = bp.motion_series_csv(str(p), default_fs=100.0, warmup_s=0.5, window=64)
+            self.assertEqual(n, 300)
+            self.assertGreater(len(series), 100)
+
 
 if __name__ == "__main__":
     unittest.main()
