@@ -111,6 +111,13 @@ an honest negative benchmark for the current motion heuristic on this dataset,
 not a live-room claim. Breathing confidence stayed around ~0.1 (not credible).
 No paced-breathing ground truth is present, so this does not unlock G3.
 
+`[measured, 2026-12-24]` The 160 MHz Zenodo 20122379 files
+(`..._160MHz_Empty.csv`, 3960 rows; `..._160MHz_OneSittingOneWalking.csv`,
+1566 rows; 416 real/imag subcarrier pairs) were also downloaded and inspected.
+Both files contain **constant CSI values across all rows** (sampled subcarriers
+show std 0.0, min==max over the full file), so they are degenerate for
+motion/breathing benchmarking and were not used as evidence.
+
 ### Monostatic COTS-laptop CSI (PerCom 2026 WiSense)
 
 `JessicaSanson/Wi-Fi_Monostatic_Human_Sensing_CSI_Intel` on Hugging Face:
