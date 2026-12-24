@@ -5,6 +5,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added (range-Doppler + I/Q suffix importer, 2026-12-24)
+- `wraith/range_doppler.py`: pure-Python radix-2 FFT, median static-background
+  cancellation, inverse-FFT delay profile (`c/2B`) and Hann-windowed Doppler
+  FFT per range bin. Exposes `motion_ratio` as a relative research cue.
+- `scripts/range_doppler.py`: offline CLI over canonical CSI JSONL with
+  optional ground-truth label aggregation.
+- `scripts/datasets.py` now parses suffix-style I/Q columns
+  (`csi1-0-real`/`csi1-0-imag`, Nexmon/csiread exports) and has a
+  `monostatic-laptop` provenance recipe.
+- `docs/datasets.md` records measured checks on two public CSI datasets:
+  amplitude-only CV fails on monostatic laptop CSI, and the range-Doppler
+  prototype separates macro motion in median with overlapping distributions
+  (not a calibrated gate). 10 new tests.
+
 ### Added (two-antenna conjugate diagnostic, 2026-12-24)
 - `conjugate_ratio` is now wired into `CsiAnalyzer`: when two MIMO chains
   share a timestamp and subcarrier count, `H1 * conj(H2)` cancels shared

@@ -51,7 +51,58 @@ DATASETS = {
                              "20122379, CC-BY-4.0): CSV with timestamp and "
                              "real-N/imag-N columns; use --real-prefix real- "
                              "--imag-prefix imag- --ts-col timestamp.",
+    "monostatic-laptop": "Monostatic COTS-laptop CSI (Hugging Face "
+                         "JessicaSanson/Wi-Fi_Monostatic_Human_Sensing_CSI_Intel, "
+                         "PerCom 2026 WiSense): 512-subcarrier CSV with "
+                         "csi1-N-real/csi1-N-imag and csi2-... pairs; use "
+                         "--real-prefix csi1- --imag-prefix csi1- "
+                         "--ts-col unix_timestamp (csi2 is the second LTF).",
 }
+
+_IQ_SUFFIXES = (("-real", "-imag"), ("_real", "_imag"), (".real", ".imag"))
+
+
+def _iq_pairs(obj, real_prefix, imag_prefix):
+    """I/Q columns -> (amplitudes, phases), or ([], []) when absent.
+
+    Supports ``real-0`` / ``imag-0`` (prefix + index) and ``csi1-0-real`` /
+    ``csi1-0-imag`` (prefix + index + suffix, when both prefixes match).
+    The suffix layout is common in Nexmon / csiread CSV exports.
+    """
+    amps, phases = [], []
+    idx = 0
+    while f"{real_prefix}{idx}" in obj and f"{imag_prefix}{idx}" in obj:
+        re_v = _num(obj[f"{real_prefix}{idx}"])
+        im_v = _num(obj[f"{imag_prefix}{idx}"])
+        if re_v is None or im_v is None:
+            break
+        amps.append(math.hypot(re_v, im_v))
+        phases.append(math.atan2(im_v, re_v))
+        idx += 1
+    if amps or real_prefix != imag_prefix:
+        return amps, phases
+    for r_suf, i_suf in _IQ_SUFFIXES:
+        re_by_idx, im_by_idx = {}, {}
+        for key, value in obj.items():
+            if not key.startswith(real_prefix):
+                continue
+            body = key[len(real_prefix):]
+            for suf, bucket in ((r_suf, re_by_idx), (i_suf, im_by_idx)):
+                if body.endswith(suf) and body[:-len(suf)].isdigit():
+                    bucket[int(body[:-len(suf)])] = value
+        common = sorted(set(re_by_idx) & set(im_by_idx))
+        if len(common) >= 2:
+            amps, phases = [], []
+            for i in common:
+                re_v, im_v = _num(re_by_idx[i]), _num(im_by_idx[i])
+                if re_v is None or im_v is None:
+                    break
+                amps.append(math.hypot(re_v, im_v))
+                phases.append(math.atan2(im_v, re_v))
+            if len(amps) >= 2:
+                return amps, phases
+    return [], []
+
 
 _NPY_DTYPES = {
     "<f4": "f", "<f8": "d", "<i2": "h", "<i4": "i", "<i8": "q",
@@ -286,17 +337,8 @@ def _row_from_mapping(obj, amp_col, phase_col, ts_col, rssi_col, label_col,
         amps = [v for v in (_num(obj.get(k)) for k in keys) if v is not None]
     phases = _parse_list(obj.get(phase_col)) if phase_col and phase_col in obj else []
     if not amps and real_prefix and imag_prefix:
-        # I/Q column pairs (Intel-style CSI): amplitude = |H|, phase = arg(H).
-        amps, phases = [], []
-        idx = 0
-        while f"{real_prefix}{idx}" in obj and f"{imag_prefix}{idx}" in obj:
-            re_v = _num(obj[f"{real_prefix}{idx}"])
-            im_v = _num(obj[f"{imag_prefix}{idx}"])
-            if re_v is None or im_v is None:
-                break
-            amps.append(math.hypot(re_v, im_v))
-            phases.append(math.atan2(im_v, re_v))
-            idx += 1
+        # I/Q column pairs (Intel / Nexmon-style CSI): |H| and arg(H).
+        amps, phases = _iq_pairs(obj, real_prefix, imag_prefix)
     if len(amps) < 2:
         return None
     ts = _num(obj.get(ts_col)) if ts_col and ts_col in obj else None

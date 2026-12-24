@@ -42,7 +42,11 @@ expose it, and Windows/macOS drivers essentially never do. Honest options:
 | Another host on the LAN | whatever it has | `--csi-udp PORT` accepts JSON CSI rows |
 
 If your laptop cannot expose CSI, use the RSSI tier - it is the honest
-capability of commodity WiFi.
+capability of commodity WiFi. For *offline* analysis of genuine complex CSI
+from a monostatic COTS laptop (no ESP32, no driver access required on your own
+machine), `scripts/range_doppler.py` computes a range-Doppler power map and
+motion ratio from a public 160 MHz recording; see `docs/datasets.md` for the
+measured limitations. It is a research tool, not a calibrated presence gate.
 
 ## Real-data check (2026-12-23)
 

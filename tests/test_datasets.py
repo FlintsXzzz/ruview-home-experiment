@@ -190,6 +190,20 @@ class ConvertTests(unittest.TestCase):
             self.assertAlmostEqual(rows[0]["amplitudes"][1], 2.0)
             self.assertAlmostEqual(rows[0]["phases"][1], -math.pi / 2)
 
+    def test_suffixed_iq_columns_become_amplitude_and_phase(self):
+        # Nexmon / csiread-style export: csi1-0-real, csi1-0-imag, ...
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "monostatic.csv"
+            p.write_text("unix_timestamp,csi1-0-real,csi1-0-imag,"
+                         "csi1-1-real,csi1-1-imag\n"
+                         "1762433002.208,3,4,0,-2\n", encoding="utf-8")
+            rows = datasets.convert(str(p), "csv", ts_col="unix_timestamp",
+                                    real_prefix="csi1-", imag_prefix="csi1-")
+            self.assertEqual(rows[0]["ts"], 1762433002.208)
+            self.assertEqual(rows[0]["amplitudes"], [5.0, 2.0])
+            self.assertAlmostEqual(rows[0]["phases"][0], math.atan2(4, 3))
+            self.assertAlmostEqual(rows[0]["phases"][1], -math.pi / 2)
+
     def test_empty_dataset_exits_1(self):
         with tempfile.TemporaryDirectory() as td:
             p = Path(td) / "empty.jsonl"
