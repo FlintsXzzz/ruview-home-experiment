@@ -157,6 +157,44 @@ live presence decision. Differences from the paper include a single
 general-purpose MTI FIR vs. their tuned 64-step design, and no access to the
 raw driver's pre-calibrated phase alignment.
 
+### Paced-breathing G3 benchmark (17 subjects, 85 recordings)
+
+`AlbanyArmenta0711/WiFi-CSI-MiningTool` ([paper DOI](https://doi.org/10.1016/j.pmcj.2023.101768),
+GPLv3 data - **not vendored here**) contains 17 subjects paced at
+9/12/15/18/21 BPM, recorded with the Linux 802.11n CSI Tool: headerless
+`S#_AMP_PHASE/s#_<BPM>BPM.csv` with `timestamp, 90 amplitudes, 90 phases`
+(~25 Hz), plus accelerometer ground truth in `S#_GT`.
+
+```bash
+# download the CSVs yourself from the repository above, then:
+python3 scripts/g3_breathing.py --data /path/to/Datasets/Subjects/Breathing \\
+    --pattern 'S*_AMP_PHASE/*.csv' --out g3.json
+```
+
+`scripts/g3_breathing.py` runs **Wraith's production functions**
+(`variance_ratio_select`, `hampel_series`, `detrend_linear`,
+`breathing_estimate`) over non-overlapping 20 s windows, compares each estimate
+to the metronome rate in the filename, and scores against `config/gates.json`
+(`g3_max_mae_bpm = 2.0`, `g3_min_samples = 60`).
+
+`[benchmark on public data]` - **85 files, 1,183 windows, MAE 2.341 BPM ->
+FAIL (criterion <= 2.0 BPM):**
+
+| Paced BPM | Windows | Median estimate | MAE (BPM) |
+|---:|---:|---:|---:|
+| 9 | 236 | 9.0 | 1.42 |
+| 12 | 237 | 12.0 | 1.70 |
+| 15 | 238 | 15.0 | 2.46 |
+| 18 | 234 | 18.0 | 2.93 |
+| 21 | 238 | 21.0 | 3.19 |
+
+The **median is exact at every paced rate**, so the estimator's
+frequency-tracking is real, but per-window variance is too high for G3,
+especially at faster rates. A subset of one subject (S10) happened to pass
+(MAE 0.90 over 69 windows) - that is exactly why the full 17-subject run
+matters. G3 remains **unlocked / FAIL** on this benchmark; no cherry-picked
+subject is presented as evidence.
+
 ## Pose scoring
 
 `scripts/evaluate_pose.py` scores replayed keypoint predictions:
